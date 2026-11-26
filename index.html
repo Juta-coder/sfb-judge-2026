@@ -1,0 +1,1310 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>SFB ROI Hackathon — Judge Scorecard</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🏆</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* =========================================================
+   ตั้งค่าที่เดียว: วาง Web app URL จาก Apps Script ตรงนี้
+   ========================================================= */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzxN8amddCQl6bPipcSEhjKTW8_CCy-SXKqOVxnz3nsovr-Nnn-_LMVNxMYW_osrtUG/exec';
+</script>
+<style>
+:root{
+  --navy:#252478; --navy-2:#3b3a99; --navy-soft:#e9e9f6;
+  --red:#e5232a; --amber:#efa52a; --teal:#66bbb0; --teal-ink:#2c766d;
+  --ink:#1d1c3d; --muted:#61627c; --line:#dcdfeb; --paper:#f2f3f8; --surface:#fff;
+  --ok:#2c766d; --ok-bg:#e3f3f0; --warn:#9a6410; --warn-bg:#fdf1dc; --bad:#c41d24; --bad-bg:#fde6e7;
+  --radius:10px; --font:'Anuphan','Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);font-size:15px;line-height:1.5;color:var(--ink);background:var(--paper);
+  padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.hidden{display:none!important}
+
+/* ---------- Header with SFB tri-stripe ---------- */
+.top{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top,0px)}
+.top-in{display:flex;align-items:center;gap:12px;padding:12px 18px;max-width:1320px;margin:0 auto;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1.15;margin-right:auto}
+.brand b{font-size:17px;font-weight:700;letter-spacing:.2px}
+.brand span{font-size:12.5px;opacity:.8}
+.stripe{height:5px;display:grid;grid-template-columns:1fr 1fr 1fr}
+.stripe i:nth-child(1){background:var(--red)} .stripe i:nth-child(2){background:var(--amber)} .stripe i:nth-child(3){background:var(--teal)}
+.who{font-size:13px;text-align:right;line-height:1.25}
+.who b{display:block;font-size:14px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.12);white-space:nowrap}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--teal)}
+.sync.pending::before{background:var(--amber)} .sync.offline::before{background:var(--red)}
+.btn-top{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
+.btn-top:hover{background:rgba(255,255,255,.1)}
+
+/* ---------- Buttons & inputs ---------- */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:500;font-size:14px}
+.btn:hover{border-color:var(--navy-2)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--navy-2)}
+.btn.danger{color:var(--bad);border-color:#f2b9bb}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--navy)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.field input,.field select,.field textarea,.inp{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;font-size:15px;color:var(--ink)}
+textarea{resize:vertical;min-height:70px;width:100%}
+
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;background:var(--navy-soft);color:var(--navy);white-space:nowrap}
+.chip.Stronger{background:#fde4e5;color:#a8141a} .chip.Faster{background:#fdeed3;color:#8a5a0a} .chip.Better{background:#dff1ee;color:var(--teal-ink)}
+.st{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.st.todo{background:#eef0f6;color:var(--muted)} .st.draft{background:var(--warn-bg);color:var(--warn)}
+.st.pending{background:var(--warn-bg);color:var(--warn)} .st.saved{background:var(--ok-bg);color:var(--ok)}
+.st.recused{background:#ececf3;color:#4b4c66} .st.void{background:var(--bad-bg);color:var(--bad)} .st.locked{background:#e6e6f2;color:var(--navy)}
+
+/* ---------- Login ---------- */
+.login{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{width:min(460px,100%);background:var(--surface);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px -24px rgba(37,36,120,.45)}
+.login-head{background:#fff;color:var(--muted);padding:22px 26px 6px;text-align:center;border-bottom:5px solid;border-image:linear-gradient(90deg,var(--red) 33%,var(--amber) 33% 66%,var(--teal) 66%) 1}
+.login-logo{width:min(200px,60vw);height:auto;display:block;margin:0 auto}
+.login-head p{color:var(--muted)!important;opacity:1!important;margin:0 0 12px!important}
+.inp.big{font-size:18px;padding:12px 14px;border-radius:10px;border-width:1.5px}
+.inp.big:focus{border-color:var(--navy);outline:none}
+.name-field{font-size:14px;font-weight:600;color:var(--ink)}
+.brand-logo{width:40px;height:40px;border-radius:8px;background:#fff;object-fit:contain;padding:2px;flex-shrink:0}
+.day.is-today:not(.on){border-color:var(--amber)}
+.days{scrollbar-width:none} .days::-webkit-scrollbar{display:none}
+@media (max-width:860px){ .top .brand{display:none} .top-in{justify-content:space-between} }
+.login-head h1{margin:0;font-size:26px;line-height:1.2;font-weight:700}
+.login-head p{margin:6px 0 0;opacity:.8;font-size:14px}
+.login-body{padding:24px 26px 28px;display:flex;flex-direction:column;gap:14px}
+.pin-input{font-size:30px;letter-spacing:10px;text-align:center;padding:12px;border:2px solid var(--line);border-radius:10px;width:100%}
+.pin-input:focus{border-color:var(--navy);outline:none}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+.step{font-weight:600;font-size:15px;margin-bottom:8px}
+.pick-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pick-grid.one{grid-template-columns:1fr}
+.pick{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:12px 14px;font-size:15.5px;font-weight:600;text-align:left;min-height:48px}
+.pick:hover:not(:disabled){border-color:var(--navy-2)}
+.pick.on{border-color:var(--navy);background:var(--navy-soft);color:var(--navy)}
+.pick:disabled{opacity:.4;cursor:not-allowed}
+.btn.big{padding:13px;font-size:16px}
+.sb-left{flex:1 1 auto;min-width:0;overflow:hidden}
+.sb-team{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(520px,58vw)}
+.sb-team b{color:var(--ink)}
+.whoami{font-size:13px;color:var(--muted)} .whoami b{color:var(--ink)}
+.note{font-size:13px;color:var(--muted)}
+
+/* ---------- Judge layout ---------- */
+.judge{max-width:1320px;margin:0 auto;display:grid;grid-template-columns:340px 1fr;gap:18px;padding:18px}
+.pane{background:var(--surface);border-radius:var(--radius);border:1px solid var(--line)}
+.list-pane{align-self:start;position:sticky;top:84px;max-height:calc(100vh - 100px);display:flex;flex-direction:column}
+.list-head{padding:14px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.progress{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.progress .bar{flex:1;height:8px;border-radius:99px;background:#eceef5;overflow:hidden}
+.progress .bar i{display:block;height:100%;background:var(--teal);border-radius:99px;transition:width .3s}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters select,.filters input{flex:1;min-width:110px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px;background:#fff}
+.team-list{overflow:auto;padding:6px}
+.team-item{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:10px 10px;display:flex;flex-direction:column;gap:5px}
+.team-item:hover{background:var(--paper)}
+.team-item.active{background:var(--navy-soft);border-color:#c9c9ea}
+.team-item .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.team-item .nm{font-weight:600;font-size:15px}
+.team-item .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+/* วันที่ตัวใหญ่ + รายชื่อทีมของวัน (หน้ากรรมการ) */
+.today{background:var(--navy);color:#fff;border-radius:12px;padding:14px 16px}
+.today-lbl{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.18)}
+.today-lbl.now{background:var(--amber);color:#3b2600}
+.today-date{font-size:22px;font-weight:700;line-height:1.25;margin:6px 0 4px}
+.today-sub{font-size:13.5px;opacity:.9}
+.today .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.2);margin-top:10px;overflow:hidden}
+.today .bar i{display:block;height:100%;background:var(--teal);border-radius:99px;transition:width .3s}
+.team-list .team-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 10px;border-radius:8px}
+.team-list .team-item + .team-item{margin-top:2px}
+.team-item .no{width:32px;height:32px;border-radius:50%;background:var(--navy-soft);color:var(--navy);display:grid;place-items:center;font-weight:700;font-size:14px}
+.team-item.is-done .no{background:var(--ok-bg);color:var(--ok)}
+.ti-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.team-list .team-item .nm{font-size:16px;font-weight:700;line-height:1.3}
+.ti-sub{font-size:13px;color:var(--muted)}
+.team-list .team-item .mem{-webkit-line-clamp:1}
+.ti-go{font-size:13.5px;font-weight:600;color:var(--navy);white-space:nowrap}
+.ti-done{font-size:14px;font-weight:700;color:var(--ok);white-space:nowrap}
+.team-item.is-new{box-shadow:inset 3px 0 0 var(--teal)}
+.team-item .mem{font-size:12.5px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mem.big{margin:0 0 6px;font-size:13.5px;color:var(--muted)}
+.slot{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;margin-right:6px;border-radius:6px;background:var(--navy);color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
+.chip.loc{background:#eef0f6;color:var(--ink)}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.whoami-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.btn.refresh{padding:4px 8px;font-size:13px;white-space:nowrap}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.days:empty{display:none}
+.day{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-size:14px;font-weight:600;text-align:left;line-height:1.25}
+.day small{display:block;font-weight:400;font-size:11.5px;color:var(--muted)}
+.day.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.day.on small{color:rgba(255,255,255,.8)}
+.empty{padding:40px 24px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+
+/* ---------- Scorecard ---------- */
+.card-pane{min-height:60vh;display:flex;flex-direction:column;min-width:0}
+.sc-head{padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+.sc-head h2{margin:2px 0 6px;font-size:24px;line-height:1.2}
+.sc-head .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.back{display:none}
+.banner{margin:14px 22px 0;padding:10px 12px;border-radius:8px;font-size:14px}
+.banner.warn{background:var(--warn-bg);color:var(--warn)} .banner.info{background:var(--navy-soft);color:var(--navy)} .banner.bad{background:var(--bad-bg);color:var(--bad)}
+.crit-list{padding:8px 22px 18px}
+.crit{padding:16px 0;border-bottom:1px solid var(--line)}
+.crit:last-child{border-bottom:none}
+.crit.missing{background:linear-gradient(90deg,var(--bad-bg),transparent 60%);margin:0 -22px;padding:16px 22px}
+.crit-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.crit h3{margin:0;font-size:16.5px;line-height:1.3}
+.crit h3 small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.pts{text-align:right;white-space:nowrap;color:var(--muted);font-size:13px}
+.pts b{font-size:22px;color:var(--navy);font-variant-numeric:tabular-nums}
+.pts small{display:block;font-size:12px;color:var(--muted);min-height:16px}
+.crit .desc{margin:4px 0 10px;font-size:13.5px;color:var(--muted)}
+.pips{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:6px 0 2px}
+.pip{height:44px;border:1px solid #cfd2e3;background:#fff;border-radius:6px;font-weight:600;font-size:15px;color:var(--muted);
+  font-variant-numeric:tabular-nums;transition:background .12s,color .12s,border-color .12s}
+.pip:hover:not(:disabled){border-color:var(--navy)}
+.pip.fill{background:#d9d9f0;border-color:#c3c3e6;color:var(--navy)}
+.pip.sel{background:var(--navy);border-color:var(--navy);color:#fff;transform:translateY(-1px)}
+.pip:disabled{opacity:.35;cursor:not-allowed}
+.scale-ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.ce{display:flex;gap:6px;margin:4px 0 10px;flex-wrap:wrap}
+.ce button{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:500}
+.ce button.on.yes{border-color:var(--teal-ink);background:var(--ok-bg);color:var(--teal-ink)}
+.ce button.on.no{border-color:var(--bad);background:var(--bad-bg);color:var(--bad)}
+details{margin-top:8px}
+details summary{cursor:pointer;font-size:13.5px;color:var(--navy);font-weight:500;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"+ ";font-weight:700}
+details[open] summary::before{content:"– "}
+details ul{margin:6px 0 0;padding-left:20px;font-size:13.5px;color:var(--ink)}
+details textarea{margin-top:6px;min-height:56px}
+.overall{padding:4px 22px 18px}
+.overall label{font-weight:600;font-size:15px;display:block;margin-bottom:6px}
+.side-actions{display:flex;gap:8px;flex-wrap:wrap;padding:0 22px 18px}
+.scorebar{position:sticky;bottom:0;margin-top:auto;background:var(--surface);border-top:1px solid var(--line);
+  padding:12px 22px calc(12px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:16px;border-radius:0 0 var(--radius) var(--radius)}
+.total{display:flex;align-items:baseline;gap:6px}
+.total b{font-size:40px;line-height:1;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.total span{color:var(--muted);font-size:14px}
+.minibar{flex:1;max-width:280px;height:10px;border-radius:99px;background:#eceef5;overflow:hidden;display:flex}
+.minibar i{display:block;height:100%}
+.scorebar .btn.primary{padding:12px 22px;font-size:16px;white-space:nowrap;flex-shrink:0}
+
+/* ---------- Admin ---------- */
+.tabs{background:var(--surface);border-bottom:1px solid var(--line)}
+.tabs-in{max-width:1320px;margin:0 auto;padding:0 18px;display:flex;gap:4px;overflow-x:auto}
+.tab{background:none;border:none;padding:12px 14px;font-size:15px;font-weight:500;color:var(--muted);border-bottom:3px solid transparent}
+.tab.on{color:var(--navy);border-bottom-color:var(--navy)}
+.admin{max-width:1320px;margin:0 auto;padding:18px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+.toolbar .grow{margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{border:none;background:none;padding:8px 14px;font-size:14px;font-weight:500;color:var(--muted)}
+.seg button.on{background:var(--navy);color:#fff}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;min-width:150px}
+.stat b{display:block;font-size:24px;color:var(--navy);font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:12.5px;color:var(--muted)}
+.tbl-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:#f6f7fb;text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0}
+td{padding:9px 10px;border-bottom:1px solid #eceef5;vertical-align:middle}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.expand>td{background:#fafaff;padding:14px}
+.rank{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:700;background:#eef0f6;color:var(--ink)}
+.rank.r1{background:#f6d77a;color:#5b4300} .rank.r2{background:#dfe2ea;color:#3c4150} .rank.r3{background:#ebc29b;color:#5c3612}
+.final{font-size:17px;font-weight:700;color:var(--navy)}
+.tie{font-size:11px;color:var(--warn);display:block;font-weight:600}
+.res-title{margin:0 0 12px;font-size:20px}
+.stat.warn{border-color:#f0cf8f;background:var(--warn-bg)} .stat.warn b{color:var(--warn)}
+tr.tie-row>td{background:#fffaf0}
+td.note-cell{min-width:220px;max-width:380px}
+.tie-note{font-size:12.5px;line-height:1.45;color:var(--warn);background:var(--warn-bg);border-radius:6px;padding:6px 8px}
+.judge-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.jc{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px}
+.jc.void{opacity:.6;border-style:dashed}
+.jc-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+.jc-grid{display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.jc-cm{margin-top:6px;color:var(--ink);background:var(--paper);padding:6px 8px;border-radius:6px;white-space:pre-wrap}
+.missing-j{margin-top:10px;font-size:13px;color:var(--warn)}
+.compare{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.compare h3{margin:0 0 4px;font-size:17px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:6px 0 12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.cmp-row{display:grid;grid-template-columns:minmax(120px,220px) 1fr 56px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}
+.cmp-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-bar{height:18px;background:#eef0f6;border-radius:4px;display:flex;overflow:hidden}
+.cmp-bar i{display:block;height:100%}
+.cmp-row .v{text-align:right;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.panel-warn{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+
+/* ---------- Dialog & toast ---------- */
+dialog{border:none;border-radius:14px;padding:0;width:min(560px,94vw);max-height:88vh;box-shadow:0 30px 80px -30px rgba(29,28,61,.6)}
+dialog.wide{width:min(900px,96vw)}
+dialog::backdrop{background:rgba(29,28,61,.45)}
+.dlg-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dlg-head h3{margin:0;font-size:18px}
+.dlg-body{padding:16px 20px;overflow:auto;max-height:calc(88vh - 130px);display:flex;flex-direction:column;gap:12px}
+.dlg-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)}
+.hist{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13.5px}
+.hist-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:100;display:flex;flex-direction:column;gap:8px;width:min(520px,92vw)}
+.toast{background:var(--ink);color:#fff;padding:11px 14px;border-radius:10px;font-size:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+.toast.ok{background:var(--teal-ink)} .toast.bad{background:var(--bad)}
+.loading{display:grid;place-items:center;min-height:60vh;color:var(--muted)}
+
+@media (max-width: 860px){
+  .judge{grid-template-columns:1fr;padding:10px;gap:10px}
+  .list-pane{position:static;max-height:none}
+  .judge.show-card .list-pane{display:none}
+  .judge:not(.show-card) .card-pane{display:none}
+  .back{display:inline-flex}
+  .sc-head,.crit-list,.overall,.side-actions,.scorebar{padding-left:14px;padding-right:14px}
+  .crit.missing{margin:0 -14px;padding:16px 14px}
+  .banner{margin:12px 14px 0}
+  .pips{gap:3px} .pip{height:46px;font-size:14px;padding:0}
+  .minibar{display:none}
+  .total b{font-size:34px}
+  .scorebar{gap:10px} .scorebar .btn.primary{padding:12px 14px}
+  .sb-team{max-width:100%}
+  .who{display:none}
+  .top-in{flex-wrap:nowrap;padding:10px 14px;gap:8px;overflow-x:auto}
+  .brand b{font-size:15px} .brand span{display:none}
+  .btn-top{padding:5px 9px;font-size:12px;white-space:nowrap}
+  .form-grid{grid-template-columns:1fr}
+  .admin{padding:10px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+@media print{.top,.tabs,.toolbar,.toasts{display:none}}
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">กำลังโหลด…</div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ============ Storage (เก็บในเครื่อง กันข้อมูลหาย) ============ */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem('sfb.'+k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('sfb.'+k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem('sfb.'+k); }catch(e){} }
+};
+
+const S = {
+  auth:null, role:null, me:null, config:null, teams:[], judges:[], current:[], results:[], locks:{},
+  selected:null, form:null, filters:{ location:'', track:'', q:'', round:'LOCATION', inactive:false, day:null, tday:'' },
+  adminTab:'results', expanded:new Set(), syncing:false, offline:false, failedIds:new Set()
+};
+const app = document.getElementById('app');
+const COLORS = { roi:'#252478', impl:'#5856b8', culture:'#e5232a', digital:'#66bbb0', scal:'#efa52a', pres:'#a3a6c9' };
+
+/* ============ Utils ============ */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+const num = (v, d=1) => (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('en-US', { maximumFractionDigits:d });
+const crit = () => S.config.criteria;
+const team = id => S.teams.find(t => t.team_id === id);
+const roundLabel = k => ((S.config && S.config.rounds.find(r => r.key === k)) || {label:k}).label;
+const lockKey = (round, loc) => 'LOCK|' + round + '|' + (round === 'FINAL' ? 'ALL' : loc);
+const isLocked = (round, loc) => !!S.locks[lockKey(round, loc)];
+const lockGroup = t => S.me && S.me.round === 'FINAL' ? 'ALL' : (t.present_date || 'NODATE');
+const teamLocked = t => isLocked(S.me.round, lockGroup(t));
+const venue = t => t.present_at || t.location;
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const TH_DAY = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'], TH_MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function fmtDate(s, withDay=true){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return `${withDay ? TH_DAY[d.getDay()] + ' ' : ''}${d.getDate()} ${TH_MON[d.getMonth()]}`;
+}
+/* ชุดกรรมการ: Location Round แยกตามวันนำเสนอ / แบบเดิมแยกตาม Location / Final รวมทุก Location */
+const panelKey = j => j.present_date ? 'D:' + j.present_date : 'L:' + j.location;
+const panelLabel = k => k.startsWith('D:') ? (k.slice(2) === todayStr() ? 'วันนี้ · ' + fmtDate(k.slice(2), false) : fmtDate(k.slice(2)))
+  : (k.slice(2) === 'ALL' ? 'ลงชื่อเอง · ให้คะแนนได้ทุกวัน' : k.slice(2));
+const judgeSees = (j, t) => j.round === 'FINAL' ? (t.finalist && (j.location === 'ALL' || t.location === j.location))
+  : j.present_date ? t.present_date === j.present_date : (j.location === 'ALL' || venue(t) === j.location);
+const meLabel = j => j.round === 'FINAL' ? roundLabel('FINAL') : j.present_date ? 'นำเสนอ ' + fmtDate(j.present_date) : j.location;
+const teamOrder = (a, b) => (a.present_date || '9999').localeCompare(b.present_date || '9999') ||
+  (a.slot === '' || a.slot == null ? 999 : a.slot) - (b.slot === '' || b.slot == null ? 999 : b.slot) ||
+  a.team_name.localeCompare(b.team_name, 'th');
+function pts(c, level, ce){ if (c.key === 'culture' && ce !== true) return 0; if (!level) return 0; return level / S.config.scale_max * c.weight; }
+function totalOf(scores, ce){ return Math.round(crit().reduce((s, c) => s + pts(c, scores[c.key], ce), 0) * 100) / 100; }
+
+function toast(msg, kind='', ms=3500){
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+function dialog(title, body, actions=[], opts={}){
+  const d = document.createElement('dialog'); if (opts.wide) d.className = 'wide';
+  d.innerHTML = `<div class="dlg-head"><h3>${esc(title)}</h3><button class="btn ghost" data-x aria-label="ปิด">✕</button></div>
+    <div class="dlg-body">${body}</div>${actions.length ? '<div class="dlg-foot"></div>' : ''}`;
+  const foot = d.querySelector('.dlg-foot');
+  actions.forEach(a => {
+    const b = document.createElement('button'); b.className = 'btn ' + (a.cls || ''); b.textContent = a.label;
+    b.onclick = async () => { if (a.onClick) { b.disabled = true; const keep = await a.onClick(d); b.disabled = false; if (keep === true) return; } d.close(); };
+    foot.appendChild(b);
+  });
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.addEventListener('close', () => d.remove());
+  document.body.appendChild(d); d.showModal();
+  return d;
+}
+
+/* ============ API ============ */
+async function api(action, data={}){
+  if (!API_URL || API_URL.indexOf('PASTE_') === 0){
+    const e = new Error('ยังไม่ได้ใส่ API_URL ในไฟล์ index.html'); e.permanent = true; throw e;
+  }
+  let res;
+  try{
+    res = await fetch(API_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action }, S.auth || {}, data)) });
+  }catch(err){ const e = new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); e.network = true; throw e; }
+  let j;
+  try{ j = await res.json(); }catch(err){ const e = new Error('เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง'); e.network = true; throw e; }
+  if (!j.ok){ const e = new Error(j.error || 'เกิดข้อผิดพลาด'); e.code = j.code; e.permanent = !['BUSY','SERVER'].includes(j.code); throw e; }
+  S.offline = false;
+  return j;
+}
+
+/* ============ Boot ============ */
+async function start(){
+  window.addEventListener('online', () => { S.offline = false; flushQueue(); });
+  window.addEventListener('offline', () => { S.offline = true; renderSync(); });
+  window.addEventListener('beforeunload', e => { if (myQueue().length){ e.preventDefault(); e.returnValue = ''; } });
+  setInterval(flushQueue, 15000);
+  setInterval(() => { if (S.role === 'admin' && S.adminTab === 'results' && !document.hidden && !document.querySelector('dialog[open]')) refreshAdmin(true); }, 30000);
+  // กรรมการ: ดึงรายชื่อทีมล่าสุดทุก 30 วินาที และทุกครั้งที่กลับมาเปิดแอป (ทีมที่ผู้จัดเพิ่มระหว่างงานจะขึ้นเอง)
+  setInterval(() => { if (S.role === 'judge' && !document.hidden) refreshJudge(true); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (S.role === 'judge' && !document.hidden) refreshJudge(true); });
+
+  const auth = LS.get('auth', null);
+  if (!auth) return renderLogin();
+  S.auth = auth;
+  try { await loadAll(); }
+  catch(e){
+    const cache = LS.get('boot', null);
+    if (e.network && cache && cache.key === authKey()){
+      S.offline = true; applyBoot(cache.d); render();
+      toast('ออฟไลน์: แสดงข้อมูลล่าสุดในเครื่อง คะแนนที่บันทึกจะส่งให้อัตโนมัติ', '', 6000);
+    } else {
+      if (e.code === 'AUTH') LS.del('auth');
+      renderLogin(e.message);
+    }
+  }
+}
+
+const authKey = () => JSON.stringify(S.auth || {});
+
+async function loadAll(){
+  const d = await api('bootstrap');
+  applyBoot(d);
+  LS.set('boot', { key:authKey(), d, at:Date.now() });
+  render();
+  flushQueue();
+}
+
+function applyBoot(d){
+  S.role = d.role; S.me = d.me; S.config = d.config; S.teams = d.teams || []; S.current = d.current || [];
+  S.locks = d.locks || {}; S.judges = d.judges || []; S.results = d.results || [];
+  if (S.role === 'judge'){
+    S.filters.round = S.me.round;
+    if (S.me.location !== 'ALL') S.filters.location = S.me.location;
+  }
+}
+
+function render(){ S.role === 'admin' ? renderAdmin() : renderJudge(); }
+
+function headerHTML(){
+  const sub = S.role === 'admin' ? 'ผู้จัดการแข่งขัน' : esc(meLabel(S.me));
+  return `<header class="top"><div class="top-in">
+      <img src="logo.png" alt="" class="brand-logo">
+      <div class="brand"><b>SFB ROI Hackathon 2026</b><span>Judge Scorecard</span></div>
+      <span class="sync" id="sync"></span>
+      <div class="who"><b>${esc(S.role === 'admin' ? 'Admin' : S.me.judge_name)}</b>${sub}</div>
+      ${S.role === 'admin' ? '<button class="btn-top" id="btnExport">ดาวน์โหลด Excel</button>' : ''}
+      <button class="btn-top" id="btnLogout">${S.role === 'admin' ? 'ออกจากระบบ' : 'ออก / เปลี่ยนชื่อ'}</button>
+    </div><div class="stripe"><i></i><i></i><i></i></div></header>`;
+}
+
+function bindHeader(){
+  document.getElementById('btnLogout').onclick = logout;
+  const ex = document.getElementById('btnExport'); if (ex) ex.onclick = exportExcel;
+  renderSync();
+}
+
+function logout(){
+  if (myQueue().length){
+    return dialog('ยังมีคะแนนที่ยังไม่ได้ส่ง', `<p>มี ${myQueue().length} รายการรอส่งอยู่ในเครื่องนี้ ระบบจะส่งให้อัตโนมัติเมื่อมีสัญญาณ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วรอให้สถานะเป็น "บันทึกครบแล้ว" ก่อนออกจากระบบ</p>`,
+      [{ label:'ลองส่งตอนนี้', cls:'primary', onClick:() => flushQueue() }]);
+  }
+  LS.del('auth'); LS.del('boot'); location.reload();
+}
+
+/* ============ Login: กรรมการพิมพ์ชื่อตัวเอง (ไม่ต้องใช้ PIN) / ผู้จัดใช้ Admin PIN ============ */
+async function renderLogin(msg=''){
+  app.innerHTML = `<div class="login"><div class="login-card">
+    <div class="login-head"><img src="logo.png" alt="SFB Hackathon 2026" class="login-logo"><p>แบบให้คะแนนคณะกรรมการ</p></div>
+    <div class="login-body" id="loginBody"><p class="note">กำลังโหลด…</p></div></div></div>`;
+  const body = document.getElementById('loginBody');
+  let dir;
+  try { dir = await api('directory'); }
+  catch(e){
+    body.innerHTML = `<p class="err">${esc(e.network ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาตรวจสัญญาณแล้วลองอีกครั้ง' : e.message)}</p><button class="btn primary" id="retry">ลองอีกครั้ง</button>`;
+    document.getElementById('retry').onclick = () => renderLogin(); return;
+  }
+  S.config = dir.config;
+  const L = { round:'LOCATION', name:LS.get('lastName', ''), judge:'', admin:false };
+  const hasFinal = dir.judges.some(j => j.round === 'FINAL');
+  const known = [...new Set(dir.judges.filter(j => j.round === 'LOCATION').map(j => j.judge_name))].sort((a, b) => a.localeCompare(b, 'th'));
+  const draw = () => {
+    const finals = dir.judges.filter(j => j.round === 'FINAL').sort((a, b) => a.judge_name.localeCompare(b.judge_name, 'th'));
+    const sel = finals.find(j => j.judge_id === L.judge);
+    body.innerHTML = L.admin ? `
+      <label class="field" for="apin">Admin PIN (สำหรับผู้จัด)<input class="pin-input" id="apin" type="password" inputmode="numeric" maxlength="8"></label>
+      <div class="err" id="loginErr">${esc(msg)}</div>
+      <button class="btn primary big" id="goAdmin">เข้าสู่ระบบผู้จัด</button>
+      <button class="btn ghost" id="toJudge">← กลับไปหน้ากรรมการ</button>` : `
+      ${hasFinal ? `<div class="seg" style="align-self:flex-start">${S.config.rounds.map(r => `<button data-r="${r.key}" class="${L.round === r.key ? 'on' : ''}">${esc(r.label)}</button>`).join('')}</div>` : ''}
+      ${L.round === 'LOCATION' ? `
+        <label class="field name-field" for="jname">ชื่อ-นามสกุลของคุณ (กรรมการ)
+          <input class="inp big" id="jname" autocomplete="name" list="knownNames" value="${esc(L.name)}" placeholder="พิมพ์ชื่อของคุณ">
+          <datalist id="knownNames">${known.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist></label>
+        <p class="note">ใช้ชื่อเดิมทุกวัน ระบบจะเก็บว่าคุณให้คะแนนแต่ละทีมเท่าไร</p>
+        <div class="err" id="loginErr">${esc(msg)}</div>
+        <button class="btn primary big" id="goName">เริ่มให้คะแนน</button>` : `
+        <div><div class="step">เลือกชื่อของคุณ</div>
+        ${finals.length ? `<div class="pick-grid one">${finals.map(j => `<button class="pick ${L.judge === j.judge_id ? 'on' : ''}" data-j="${esc(j.judge_id)}">${esc(j.judge_name)}</button>`).join('')}</div>`
+          : '<p class="note">ยังไม่มีรายชื่อกรรมการ ติดต่อผู้จัด</p>'}</div>
+        <div class="err" id="loginErr">${esc(msg)}</div>
+        <button class="btn primary big" id="go" ${sel ? '' : 'disabled'}>${sel ? 'เริ่มให้คะแนนในชื่อ ' + esc(sel.judge_name) : 'เลือกชื่อเพื่อเริ่ม'}</button>`}
+      <button class="btn ghost" id="toAdmin">สำหรับผู้จัด</button>`;
+    const ji = document.getElementById('jname'); if (ji && !L.name) ji.focus();
+  };
+  draw();
+  const enter = async (auth, btn) => {
+    S.auth = auth; btn.disabled = true; btn.textContent = 'กำลังเข้าสู่ระบบ…';
+    try { await loadAll(); LS.set('auth', S.auth); }
+    catch(err){ S.auth = null; msg = err.message; draw(); }
+  };
+  body.oninput = e => { if (e.target.id === 'jname') L.name = e.target.value; };
+  body.onclick = async e => {
+    const t = e.target.closest('button'); if (!t || t.disabled) return;
+    if (t.dataset.r){ L.round = t.dataset.r; L.judge = ''; msg = ''; return draw(); }
+    if (t.dataset.j){ L.judge = t.dataset.j; return draw(); }
+    if (t.id === 'toAdmin' || t.id === 'toJudge'){ L.admin = t.id === 'toAdmin'; msg = ''; draw(); const ap = document.getElementById('apin'); if (ap) ap.focus(); return; }
+    if (t.id === 'goName'){
+      const name = L.name.replace(/\s+/g, ' ').trim();
+      if (name.length < 2){ msg = 'กรุณาพิมพ์ชื่อ-นามสกุลของคุณ'; draw(); return; }
+      t.disabled = true; t.textContent = 'กำลังเข้าสู่ระบบ…';
+      try{ const r = await api('joinJudge', { judge_name:name }); LS.set('lastName', name); await enter({ judge_id:r.judge.judge_id }, t); }
+      catch(err){ msg = err.network ? 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองอีกครั้ง' : err.message; draw(); }
+      return;
+    }
+    if (t.id === 'go') return enter({ judge_id:L.judge }, t);
+    if (t.id === 'goAdmin') return enter({ pin:document.getElementById('apin').value.trim() }, t);
+  };
+  body.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'apin') document.getElementById('goAdmin').click();
+    if (e.target.id === 'jname') document.getElementById('goName').click();
+  };
+}
+
+/* ============ Offline queue ============ */
+function queue(){ return LS.get('queue', []); }
+function setQueue(q){ if (!LS.set('queue', q)) toast('พื้นที่เก็บข้อมูลในเครื่องเต็ม กรุณาเชื่อมต่ออินเทอร์เน็ต', 'bad', 8000); }
+function myQueue(){ return S.me && S.me.judge_id ? queue().filter(x => x.judge_id === S.me.judge_id) : []; }
+
+function renderSync(){
+  const el = document.getElementById('sync'); if (!el) return;
+  const n = myQueue().length;
+  el.className = 'sync' + (S.offline ? ' offline' : n ? ' pending' : '');
+  el.textContent = S.offline ? (n ? `ออฟไลน์ — รอส่ง ${n}` : 'ออฟไลน์') : n ? (S.syncing ? `กำลังส่ง ${n}…` : `รอส่ง ${n}`) : 'บันทึกครบแล้ว';
+}
+
+async function flushQueue(){
+  if (S.syncing || S.role !== 'judge') return;
+  if (!myQueue().length){ renderSync(); return; }
+  S.syncing = true; renderSync();
+  try{
+    for (;;){
+      const item = myQueue()[0]; if (!item) break;
+      try{
+        const r = await api('saveScore', item);
+        if (r.record) upsertCurrent(r.record);
+        setQueue(queue().filter(x => x.entry_id !== item.entry_id));
+      }catch(e){
+        if (e.network){ S.offline = true; break; }
+        if (!e.permanent) break;
+        // ส่งไม่ผ่าน (เช่น ถูกล็อก) → เก็บกลับเป็นร่าง ไม่ทิ้งข้อมูล
+        setQueue(queue().filter(x => x.entry_id !== item.entry_id));
+        S.failedIds.add(item.entry_id);
+        if (item.mode !== 'RECUSE') LS.set(draftKey(item.team_id), { scores:item.scores, culture_evidence:item.culture_evidence, comment:item.comment, cc:item.criterion_comments, savedAt:Date.now() });
+        const failed = LS.get('failed', []); failed.push(Object.assign({ error:e.message, failedAt:new Date().toISOString() }, item)); LS.set('failed', failed.slice(-200));
+        const t = team(item.team_id);
+        toast(`ส่งคะแนน ${t ? t.team_name : item.team_id} ไม่สำเร็จ: ${e.message} (เก็บเป็นร่างไว้แล้ว)`, 'bad', 9000);
+        const key = `${item.round}|${item.team_id}|${item.judge_id}`, opt = S.current.find(c => c.key === key && c._optimistic);
+        if (opt){ if (opt._prev) upsertCurrent(opt._prev); else S.current = S.current.filter(c => c !== opt); }
+      }
+    }
+  } finally {
+    S.syncing = false; renderSync();
+    if (S.role === 'judge'){ renderList(); if (S.selected) refreshCardStatus(); }
+  }
+}
+
+function upsertCurrent(rec){
+  const i = S.current.findIndex(c => c.key === rec.key);
+  if (i >= 0) S.current[i] = rec; else S.current.push(rec);
+  const cache = LS.get('boot', null);
+  if (cache && cache.key === authKey()){ cache.d.current = S.current; LS.set('boot', cache); }
+}
+
+/* ============ Judge view ============ */
+const draftKey = id => `draft.${S.me.judge_id}.${S.me.round}.${id}`;
+const myRecord = id => S.current.find(c => c.team_id === id && c.judge_id === S.me.judge_id && c.round === S.me.round);
+
+function judgeStatus(t){
+  if (teamLocked(t)) return 'locked';
+  if (myQueue().some(q => q.team_id === t.team_id)) return 'pending';
+  if (LS.get(draftKey(t.team_id))) return 'draft';
+  const r = myRecord(t.team_id);
+  if (r) return { SAVED:'saved', RECUSED:'recused', VOID:'void' }[r.status] || 'todo';
+  return 'todo';
+}
+const STATUS_TXT = { todo:'ยังไม่ให้คะแนน', draft:'มีร่างค้างอยู่', pending:'รอส่ง', saved:'บันทึกแล้ว', recused:'งดออกเสียง', void:'ผู้จัดยกเลิก', locked:'ล็อกแล้ว' };
+
+function renderJudge(){
+  app.innerHTML = headerHTML() + `<main class="judge ${S.selected ? 'show-card' : ''}" id="judgeMain">
+    <section class="pane list-pane"><div class="list-head" id="listHead"></div><div class="team-list" id="teamList"></div></section>
+    <section class="pane card-pane" id="cardPane"></section></main>`;
+  bindHeader();
+  initDay();
+  // หัวรายการ: วันที่ตัวใหญ่ + จำนวนทีมวันนี้ + ความคืบหน้า (ไม่มีตัวกรองให้สับสน)
+  document.getElementById('listHead').innerHTML = `
+    <div class="days" id="dayChips" role="tablist" aria-label="วันนำเสนอ"></div>
+    <div class="today" id="todayCard"></div>
+    <div class="whoami-row"><div class="whoami">กรรมการ <b>${esc(S.me.judge_name)}</b></div>
+      <button class="btn ghost refresh" id="btnRefreshJ" title="ดึงรายชื่อทีมล่าสุด">↻ รีเฟรช</button></div>`;
+  document.getElementById('btnRefreshJ').onclick = () => refreshJudge(false);
+  document.getElementById('dayChips').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b){ S.filters.day = b.dataset.day; renderList(); } });
+  document.getElementById('teamList').addEventListener('click', e => { const b = e.target.closest('[data-team]'); if (b) openTeam(b.dataset.team); });
+  renderList(); renderCard();
+}
+
+/* วันที่ที่มีทีมนำเสนอ (ของกรรมการคนนี้) — เปิดแอปครั้งแรกจะเลือก "วันนี้" ให้เอง หรือวันถัดไปที่ใกล้ที่สุด */
+function teamDays(){ return [...new Set(S.teams.map(t => t.present_date).filter(Boolean))].sort(); }
+/* เปิดแอป: เลือกแท็บ "วันนี้" ให้เอง (ถ้าวันนี้ไม่มีทีม → วันถัดไปที่ใกล้ที่สุด → วันล่าสุด) กรรมการแตะแท็บวันอื่นได้ */
+function initDay(){
+  const days = teamDays(), f = S.filters;
+  if (S.me.round === 'FINAL'){ f.day = 'ALL'; return; }
+  if (S.me.present_date){ f.day = S.me.present_date; return; }   // กรรมการที่ผู้จัดผูกไว้กับวันเดียว
+  if (f.day != null && days.includes(f.day)) return;
+  const today = todayStr();
+  f.day = days.includes(today) ? today : (days.find(d => d > today) || days[days.length - 1] || 'ALL');
+}
+
+function judgeTeams(){
+  const f = S.filters;
+  return S.teams.filter(t => f.day === 'ALL' || (t.present_date || '') === f.day).sort(teamOrder);
+}
+
+const TH_DAY_FULL = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const TH_MON_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+function fmtDateLong(s){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return `${TH_DAY_FULL[d.getDay()]}ที่ ${d.getDate()} ${TH_MON_FULL[d.getMonth()]} ${d.getFullYear() + 543}`;
+}
+
+function renderToday(list){
+  const el = document.getElementById('todayCard'); if (!el) return;
+  const day = S.filters.day, today = todayStr();
+  const done = list.filter(t => ['saved', 'recused', 'pending'].includes(judgeStatus(t))).length;
+  const label = S.me.round === 'FINAL' ? 'Corporate Final' : day === today ? 'วันนี้' : day && day !== 'ALL' ? 'วันนำเสนอ' : 'ทุกวัน';
+  const big = S.me.round === 'FINAL' ? 'ทีมที่เข้ารอบ' : day && day !== 'ALL' ? fmtDateLong(day) : 'ทีมทั้งหมด';
+  el.innerHTML = `<span class="today-lbl ${day === today ? 'now' : ''}">${esc(label)}</span>
+    <div class="today-date">${esc(big)}</div>
+    <div class="today-sub">ทีมที่นำเสนอ <b>${list.length}</b> ทีม · ให้คะแนนแล้ว <b>${done}</b>/${list.length}</div>
+    <div class="bar"><i style="width:${list.length ? done / list.length * 100 : 0}%"></i></div>`;
+}
+
+function renderDays(){
+  const el = document.getElementById('dayChips'); if (!el) return;
+  if (S.me.round === 'FINAL' || S.me.present_date){ el.innerHTML = ''; return; }
+  const days = teamDays(), today = todayStr();
+  el.innerHTML = days.map(d => {
+    const list = S.teams.filter(t => t.present_date === d);
+    const done = list.filter(t => ['saved', 'recused', 'pending'].includes(judgeStatus(t))).length;
+    return `<button class="day ${S.filters.day === d ? 'on' : ''} ${d === today ? 'is-today' : ''}" role="tab" aria-selected="${S.filters.day === d}" data-day="${esc(d)}">
+      ${d === today ? 'วันนี้ ' + esc(fmtDate(d, false)) : esc(fmtDate(d))}
+      <small>${done ? `✓ ${done}/${list.length} ทีม` : `${list.length} ทีม`}</small></button>`;
+  }).join('');
+  const on = el.querySelector('.day.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block:'nearest', inline:'center' });
+}
+
+function renderList(){
+  const el = document.getElementById('teamList'); if (!el) return;
+  renderDays();
+  const list = judgeTeams();
+  renderToday(list);
+  if (!S.teams.length){ el.innerHTML = `<div class="empty"><b>ยังไม่มีทีมให้คะแนน</b>ติดต่อผู้จัดเพื่อเพิ่มรายชื่อทีม</div>`; return; }
+  if (!list.length){ el.innerHTML = `<div class="empty"><b>ไม่มีทีมนำเสนอในวันนี้</b>ติดต่อผู้จัด หรือกด ↻ รีเฟรช</div>`; return; }
+  // รายชื่อทีม: เลขลำดับ · ชื่อทีม · Location/สมาชิก · สถานะ (แตะเพื่อให้คะแนน)
+  el.innerHTML = list.map((t, i) => {
+    const st = judgeStatus(t), r = myRecord(t.team_id);
+    const right = st === 'saved' && r ? `<span class="ti-done">✓ ${num(r.weighted_total)}</span>`
+      : st === 'todo' ? '<span class="ti-go">ให้คะแนน ›</span>' : `<span class="st ${st}">${STATUS_TXT[st]}</span>`;
+    return `<button class="team-item ${S.selected === t.team_id ? 'active' : ''} ${S.newTeams && S.newTeams.has(t.team_id) ? 'is-new' : ''} ${st === 'saved' ? 'is-done' : ''}" data-team="${esc(t.team_id)}">
+      <span class="no">${esc(t.slot !== '' && t.slot != null ? t.slot : i + 1)}</span>
+      <span class="ti-body"><span class="nm">${esc(t.team_name)}</span>
+        <span class="ti-sub">📍 ${esc(t.location)}${S.filters.day === 'ALL' && t.present_date ? ' · ' + esc(fmtDate(t.present_date)) : ''}</span>
+        ${t.members ? `<span class="mem">👥 ${esc(t.members)}</span>` : ''}</span>
+      <span class="ti-right">${right}</span></button>`;
+  }).join('');
+}
+
+/* ดึงรายชื่อทีม / สถานะล็อก / คะแนนของตัวเองล่าสุด โดยไม่ล้างหน้าที่กำลังให้คะแนนอยู่ */
+async function refreshJudge(silent){
+  if (S.refreshing) return;
+  S.refreshing = true;
+  try{
+    const d = await api('bootstrap');
+    const before = new Set(S.teams.map(t => t.team_id));
+    const added = (d.teams || []).filter(t => !before.has(t.team_id));
+    const pendingKeys = new Set(myQueue().map(q => `${q.round}|${q.team_id}|${q.judge_id}`));
+    const local = S.current.filter(c => c._optimistic && pendingKeys.has(c.key));
+    S.current = (d.current || []).filter(c => !local.some(l => l.key === c.key)).concat(local);
+    S.teams = d.teams || []; S.locks = d.locks || {}; S.config = d.config || S.config;
+    LS.set('boot', { key:authKey(), d:Object.assign({}, d, { current:S.current }), at:Date.now() });
+    if (added.length){
+      S.newTeams = new Set([...(S.newTeams || []), ...added.map(t => t.team_id)]);
+      toast(`มีทีมใหม่: ${added.map(t => t.team_name).join(', ')}`, 'ok', 6000);
+    }
+    if (S.selected && !team(S.selected)){
+      S.selected = null; renderCard();
+      const jm = document.getElementById('judgeMain'); if (jm) jm.classList.remove('show-card');
+      toast('ทีมที่เปิดอยู่ถูกผู้จัดปิดใช้งาน (ร่างคะแนนยังเก็บไว้ในเครื่อง)', '', 6000);
+    }
+    initDay(); renderList();
+    if (S.selected) refreshCardStatus();
+    if (!silent) toast(added.length ? 'อัปเดตรายชื่อทีมแล้ว' : 'รายชื่อทีมเป็นปัจจุบันแล้ว', 'ok');
+  }catch(e){ if (!silent) toast(e.network ? 'เชื่อมต่อไม่ได้ จะลองใหม่อัตโนมัติ' : e.message, 'bad'); }
+  finally{ S.refreshing = false; }
+}
+
+function openTeam(id){
+  S.selected = id; initForm(id);
+  document.getElementById('judgeMain').classList.add('show-card');
+  renderList(); renderCard(); window.scrollTo(0, 0);
+}
+
+function initForm(id){
+  const draft = LS.get(draftKey(id)), rec = myRecord(id);
+  let b = { scores:{}, culture_evidence:null, comment:'', cc:{} }, source = 'new';
+  if (draft){ b = draft; source = 'draft'; }
+  else if (rec && rec.status !== 'RECUSED' && rec.weighted_total != null){ b = { scores:Object.assign({}, rec.scores), culture_evidence:rec.culture_evidence, comment:rec.comment, cc:Object.assign({}, rec.criterion_comments) }; source = 'saved'; }
+  S.form = { team_id:id, scores:Object.assign({}, b.scores || {}), culture_evidence: b.culture_evidence === undefined ? null : b.culture_evidence,
+    comment:b.comment || '', cc:Object.assign({}, b.cc || {}), source, missing:new Set() };
+}
+
+function saveDraft(){
+  const f = S.form;
+  LS.set(draftKey(f.team_id), { scores:f.scores, culture_evidence:f.culture_evidence, comment:f.comment, cc:f.cc, savedAt:Date.now() });
+  if (f.source !== 'draft'){ f.source = 'draft'; renderList(); refreshCardStatus(); }
+}
+
+function renderCard(){
+  const pane = document.getElementById('cardPane'); if (!pane) return;
+  if (!S.selected){
+    pane.innerHTML = `<div class="empty" style="margin:auto"><b>แตะชื่อทีมเพื่อเริ่มให้คะแนน</b>คะแนนจะบันทึกเป็นร่างในเครื่องทุกครั้งที่กด และส่งเข้าระบบเมื่อกด "Submit คะแนน"</div>`;
+    return;
+  }
+  const t = team(S.selected), f = S.form, locked = teamLocked(t), max = S.config.scale_max;
+  pane.innerHTML = `
+    <div class="sc-head">
+      <button class="btn ghost back" id="btnBack">← รายชื่อทีม</button>
+      <div class="meta"><span>${esc(t.team_id)}</span>${t.track ? `<span class="chip ${esc(t.track)}">${esc(t.track)}</span>` : ''}<span class="chip loc">📍 ${esc(t.location)}</span>
+        ${t.present_date ? `<span class="chip">${esc(fmtDate(t.present_date))}${t.slot !== '' && t.slot != null ? ' · ลำดับ ' + esc(t.slot) : ''}</span>` : ''}<span id="cardSt"></span></div>
+      <h2>${esc(t.team_name)}</h2>
+      ${t.members ? `<p class="mem big">👥 ${esc(t.members)}</p>` : ''}
+      <button class="btn ghost" id="btnGuide" style="padding-left:0">ดูความหมายระดับคะแนน 1–${max}</button>
+    </div>
+    <div id="cardBanner"></div>
+    <div class="crit-list">${crit().map(c => critHTML(c, locked)).join('')}</div>
+    <div class="overall"><label for="cmtAll">ความเห็นภาพรวม (ไม่บังคับ)</label>
+      <textarea id="cmtAll" placeholder="จุดเด่น สิ่งที่ควรพัฒนา หรือข้อเสนอแนะต่อทีม" ${locked ? 'disabled' : ''}>${esc(f.comment)}</textarea></div>
+    <div class="side-actions">
+      <button class="btn" id="btnHist">ประวัติการแก้ไข</button>
+      ${locked ? '' : '<button class="btn" id="btnRecuse">งดออกเสียงทีมนี้</button>'}
+    </div>
+    <div class="scorebar">
+      <div class="sb-left"><span class="sb-team">กำลังให้คะแนน <b>${esc(t.team_name)}</b></span>
+        <div class="total"><b id="totalNum">0</b><span>/ 100</span></div></div>
+      <div class="minibar" id="miniBar"></div>
+      <button class="btn primary" id="btnSave" ${locked ? 'disabled' : ''}>Submit คะแนน</button>
+    </div>`;
+  refreshCardStatus(); updateTotals();
+  document.getElementById('btnBack').onclick = () => { S.selected = null; document.getElementById('judgeMain').classList.remove('show-card'); renderList(); renderCard(); };
+  document.getElementById('btnGuide').onclick = showGuide;
+  document.getElementById('btnHist').onclick = () => showHistory(t.team_id);
+  document.getElementById('btnSave').onclick = () => submit('SAVE');
+  const rc = document.getElementById('btnRecuse'); if (rc) rc.onclick = () => submit('RECUSE');
+  pane.onclick = e => {
+    if (locked) return;
+    const p = e.target.closest('.pip');
+    if (p && !p.disabled){ f.scores[p.dataset.k] = Number(p.dataset.v); f.missing.delete(p.dataset.k); paintCrit(p.dataset.k); updateTotals(); saveDraft(); return; }
+    const c = e.target.closest('[data-ce]');
+    if (c){ f.culture_evidence = c.dataset.ce === 'yes'; if (!f.culture_evidence) delete f.scores.culture; f.missing.delete('culture'); paintCrit('culture'); updateTotals(); saveDraft(); }
+  };
+  pane.oninput = e => {
+    if (e.target.id === 'cmtAll'){ f.comment = e.target.value; saveDraft(); }
+    else if (e.target.dataset.cc){ f.cc[e.target.dataset.cc] = e.target.value; saveDraft(); }
+  };
+}
+
+function critHTML(c, locked){
+  const f = S.form, max = S.config.scale_max;
+  const isCul = c.key === 'culture';
+  const disabled = locked || (isCul && f.culture_evidence !== true);
+  const pips = Array.from({ length:max }, (_, i) => i + 1).map(v =>
+    `<button class="pip" data-k="${c.key}" data-v="${v}" role="radio" aria-label="${esc(c.name)} ระดับ ${v}" ${disabled ? 'disabled' : ''}>${v}</button>`).join('');
+  return `<article class="crit" id="crit-${c.key}">
+    <div class="crit-top"><h3>${esc(c.name)}<small>${esc(c.th)}</small></h3>
+      <div class="pts"><b id="pts-${c.key}">–</b> / ${c.weight}<small id="lvl-${c.key}"></small></div></div>
+    <p class="desc">${esc(c.desc)}</p>
+    ${isCul ? `<div class="ce" role="radiogroup" aria-label="Culture Evidence Slide">
+      <button class="yes" data-ce="yes" ${locked ? 'disabled' : ''}>มี Culture Evidence Slide</button>
+      <button class="no" data-ce="no" ${locked ? 'disabled' : ''}>ไม่มี (0 คะแนน)</button></div>` : ''}
+    <div class="pips" role="radiogroup" aria-label="${esc(c.name)}">${pips}</div>
+    <div class="scale-ends"><span>1 ไม่ถึงเกณฑ์</span><span>${max} โดดเด่น</span></div>
+    <details><summary>สิ่งที่ควรดู (${c.checklist.length})</summary><ul>${c.checklist.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+    <details ${f.cc[c.key] ? 'open' : ''}><summary>ความเห็นเกณฑ์นี้</summary>
+      <textarea data-cc="${c.key}" placeholder="ไม่บังคับ" ${locked ? 'disabled' : ''}>${esc(f.cc[c.key] || '')}</textarea></details>
+  </article>`;
+}
+
+function paintCrit(k){
+  const f = S.form, c = crit().find(x => x.key === k), el = document.getElementById('crit-' + k); if (!el) return;
+  const v = f.scores[k] || 0, locked = teamLocked(team(f.team_id));
+  const off = k === 'culture' && f.culture_evidence !== true;
+  el.querySelectorAll('.pip').forEach(p => {
+    const pv = Number(p.dataset.v);
+    p.classList.toggle('fill', !off && pv < v); p.classList.toggle('sel', !off && pv === v);
+    p.setAttribute('aria-checked', String(!off && pv === v)); p.disabled = locked || off;
+  });
+  if (k === 'culture'){
+    el.querySelectorAll('[data-ce]').forEach(b => b.classList.toggle('on', (b.dataset.ce === 'yes') === (f.culture_evidence === true) && f.culture_evidence !== null));
+  }
+  el.classList.toggle('missing', f.missing.has(k));
+  const p = (off && f.culture_evidence === false) ? 0 : (v ? pts(c, v, f.culture_evidence) : null);
+  document.getElementById('pts-' + k).textContent = p == null ? '–' : num(p);
+  document.getElementById('lvl-' + k).textContent = off ? (f.culture_evidence === false ? 'ไม่มี Slide' : '') : (v ? `ระดับ ${v}/${S.config.scale_max}` : '');
+}
+
+function updateTotals(){
+  const f = S.form;
+  crit().forEach(c => paintCrit(c.key));
+  document.getElementById('totalNum').textContent = num(totalOf(f.scores, f.culture_evidence));
+  document.getElementById('miniBar').innerHTML = crit().map(c => `<i style="width:${pts(c, f.scores[c.key], f.culture_evidence)}%;background:${COLORS[c.key] || '#888'}"></i>`).join('');
+}
+
+function refreshCardStatus(){
+  const t = S.selected && team(S.selected); if (!t) return;
+  const st = judgeStatus(t), stEl = document.getElementById('cardSt'), bn = document.getElementById('cardBanner');
+  if (stEl) stEl.innerHTML = `<span class="st ${st}">${STATUS_TXT[st]}</span>`;
+  if (!bn) return;
+  const rec = myRecord(t.team_id);
+  let html = '';
+  if (st === 'locked') html = `<div class="banner info">ผลคะแนนของรอบนี้ถูกล็อกแล้ว แก้ไขไม่ได้ ติดต่อผู้จัดหากต้องการแก้</div>`;
+  else if (st === 'draft') html = `<div class="banner warn">มีร่างที่ยังไม่ได้ส่ง (เก็บในเครื่องนี้) กด "Submit คะแนน" เพื่อส่งเข้าระบบ</div>`;
+  else if (st === 'pending') html = `<div class="banner warn">คะแนนเก็บในเครื่องแล้ว กำลังรอส่งเมื่อมีสัญญาณ</div>`;
+  else if (st === 'void') html = `<div class="banner bad">ผู้จัดยกเลิกคะแนนของคุณสำหรับทีมนี้ สามารถให้คะแนนใหม่แล้วบันทึกได้</div>`;
+  else if (st === 'recused') html = `<div class="banner info">คุณงดออกเสียงทีมนี้ ถ้าต้องการให้คะแนน ให้เลือกคะแนนแล้วกดบันทึก</div>`;
+  else if (st === 'saved' && rec) html = `<div class="banner info">บันทึกแล้วเมื่อ ${esc(rec.updated_at)} (เวอร์ชัน ${rec.version || 1}) แก้ไขได้จนกว่าผู้จัดจะล็อกผล</div>`;
+  bn.innerHTML = html;
+}
+
+function submit(mode){
+  const f = S.form, t = team(f.team_id);
+  if (teamLocked(t)) return toast('ผลคะแนนรอบนี้ถูกล็อกแล้ว', 'bad');
+  if (mode === 'SAVE'){
+    f.missing = new Set(crit().filter(c => c.key === 'culture'
+      ? (f.culture_evidence === null || (f.culture_evidence === true && !f.scores.culture))
+      : !f.scores[c.key]).map(c => c.key));
+    if (f.missing.size){
+      updateTotals();
+      const first = document.getElementById('crit-' + [...f.missing][0]); if (first) first.scrollIntoView({ behavior:'smooth', block:'center' });
+      return toast('ยังให้คะแนนไม่ครบ: ' + crit().filter(c => f.missing.has(c.key)).map(c => c.name).join(', '), 'bad', 5000);
+    }
+    return enqueue(mode);
+  }
+  dialog('งดออกเสียงทีมนี้?', `<p>ใช้เมื่อคุณมีส่วนได้ส่วนเสียกับทีม <b>${esc(t.team_name)}</b> (เช่น อยู่ในสายงานเดียวกัน) คะแนนเฉลี่ยของทีมจะคิดจากกรรมการคนอื่นเท่านั้น</p>`,
+    [{ label:'ยกเลิก' }, { label:'ยืนยันงดออกเสียง', cls:'primary', onClick:() => { enqueue('RECUSE'); } }]);
+}
+
+function enqueue(mode){
+  const f = S.form, t = team(f.team_id);
+  const scores = {};
+  if (mode === 'SAVE') crit().forEach(c => { if (!(c.key === 'culture' && f.culture_evidence !== true)) scores[c.key] = f.scores[c.key]; });
+  const item = { entry_id:uid(), team_id:t.team_id, mode, scores, culture_evidence:f.culture_evidence === true,
+    comment:f.comment.trim(), criterion_comments:f.cc, client_ts:new Date().toISOString(),
+    device:navigator.userAgent.slice(0, 150), judge_id:S.me.judge_id, round:S.me.round };
+  const q = queue(); q.push(item); setQueue(q);
+  LS.del(draftKey(t.team_id));
+  const prev = myRecord(t.team_id);
+  upsertCurrent({ _prev: prev ? (prev._optimistic ? prev._prev : prev) : null, key:`${S.me.round}|${t.team_id}|${S.me.judge_id}`, round:S.me.round, location:t.location, team_id:t.team_id, team_name:t.team_name,
+    judge_id:S.me.judge_id, judge_name:S.me.judge_name, status: mode === 'SAVE' ? 'SAVED' : 'RECUSED', scores,
+    culture_evidence:item.culture_evidence, weighted_total: mode === 'SAVE' ? totalOf(scores, item.culture_evidence) : null,
+    comment:item.comment, criterion_comments:item.criterion_comments, updated_at:'(รอส่ง)', version:0, _optimistic:true });
+  f.source = 'saved';
+  // ส่งแล้วกลับไปหน้ารายชื่อทีมของวันนี้ทันที (คะแนนยังส่งต่อในพื้นหลังถ้าเน็ตช้า)
+  S.selected = null;
+  const jm = document.getElementById('judgeMain'); if (jm) jm.classList.remove('show-card');
+  renderList(); renderCard(); renderSync(); window.scrollTo(0, 0);
+  flushQueue().then(() => {
+    if (S.failedIds.has(item.entry_id)) return;
+    if (queue().some(x => x.entry_id === item.entry_id)) toast('ยังไม่มีสัญญาณ — เก็บคะแนนในเครื่องแล้ว จะส่งให้อัตโนมัติ', '', 5000);
+    else toast(mode === 'SAVE' ? `ส่งคะแนน ${t.team_name} แล้ว ✓` : `งดออกเสียงทีม ${t.team_name} แล้ว`, 'ok');
+  });
+}
+
+function showGuide(){
+  const c = S.config;
+  dialog('ความหมายระดับคะแนน', `
+    <table><tr><th>ระดับ</th><th>ความหมาย</th></tr>${c.scale_guide.map(g => `<tr><td><b>${esc(g.range)}</b></td><td>${esc(g.label)}</td></tr>`).join('')}</table>
+    <p class="note">คะแนนที่ได้ในแต่ละเกณฑ์ = ระดับ ÷ ${c.scale_max} × น้ำหนัก เช่น ROI (น้ำหนัก 25) ได้ระดับ 8 = 20 คะแนน</p>
+    <p class="note">SFB Culture: ถ้าไม่มี Culture Evidence Slide ใน Pitch Deck ได้ 0 คะแนน</p>`, [{ label:'เข้าใจแล้ว', cls:'primary' }]);
+}
+
+async function showHistory(teamId, judgeId){
+  const d = dialog('ประวัติการแก้ไข', '<p class="note">กำลังโหลด…</p>', [], { wide:true });
+  const body = d.querySelector('.dlg-body');
+  try{
+    const params = { team_id:teamId }; if (judgeId){ params.judge_id = judgeId; params.round = S.filters.round; }
+    const r = await api('history', params);
+    if (!r.history.length){ body.innerHTML = '<p class="note">ยังไม่มีประวัติในระบบ</p>'; return; }
+    const ACT = { SAVE:'บันทึก', RECUSE:'งดออกเสียง', ADMIN_VOID:'ผู้จัดยกเลิก', ADMIN_RESTORE:'ผู้จัดคืนสถานะ' };
+    body.innerHTML = r.history.map((h, i) => `<div class="hist">
+      <div class="hist-top"><span><b>${esc(h.logged_at)}</b> — ${esc(ACT[h.action] || h.action)}${judgeId ? '' : ''} ${i === 0 ? '<span class="st saved">ล่าสุด</span>' : ''}</span>
+      ${h.action === 'SAVE' ? `<b>${num(h.weighted_total)} / 100</b>` : ''}</div>
+      ${h.action === 'SAVE' ? `<div class="note">${crit().map(c => `${esc(c.name)}: ${c.key === 'culture' && !h.culture_evidence ? 'ไม่มี Slide' : (h.scores[c.key] ?? '–')}`).join(' | ')}</div>` : ''}
+      ${h.comment ? `<div class="jc-cm">${esc(h.comment)}</div>` : ''}
+      ${S.role === 'judge' && h.action === 'SAVE' && i > 0 ? `<button class="btn" data-restore="${i}" style="margin-top:8px">ใช้คะแนนชุดนี้</button>` : ''}
+    </div>`).join('');
+    body.onclick = e => {
+      const b = e.target.closest('[data-restore]'); if (!b) return;
+      const h = r.history[Number(b.dataset.restore)];
+      const sc = {}; crit().forEach(c => { if (h.scores[c.key] != null) sc[c.key] = h.scores[c.key]; });
+      S.form.scores = sc; S.form.culture_evidence = !!h.culture_evidence; S.form.comment = h.comment || ''; S.form.cc = Object.assign({}, h.criterion_comments);
+      saveDraft(); d.close(); renderCard();
+      toast('โหลดคะแนนชุดเดิมแล้ว กด "Submit คะแนน" เพื่อยืนยัน');
+    };
+  }catch(e){ body.innerHTML = `<p class="err">${esc(e.network ? 'ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดูประวัติ' : e.message)}</p>`; }
+}
+
+/* ============ Admin view ============ */
+function renderAdmin(){
+  app.innerHTML = headerHTML() + `<nav class="tabs"><div class="tabs-in">
+      ${[['results','ผลคะแนน'],['teams','ทีม'],['judges','กรรมการ']].map(([k, l]) => `<button class="tab ${S.adminTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}
+    </div></nav><main class="admin" id="adminMain"></main>`;
+  bindHeader();
+  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.adminTab = b.dataset.tab; renderAdmin(); };
+  ({ results:renderResults, teams:renderTeams, judges:renderJudges })[S.adminTab]();
+}
+
+async function refreshAdmin(silent){
+  try{ const d = await api('bootstrap'); applyBoot(d); renderAdmin(); if (!silent) toast('อัปเดตข้อมูลล่าสุดแล้ว', 'ok'); }
+  catch(e){ if (!silent) toast(e.message, 'bad'); }
+}
+
+function locOptions(sel, allLabel='ทุก Location', withAll=false){
+  return `<option value="">${allLabel}</option>${withAll ? `<option value="ALL" ${sel === 'ALL' ? 'selected' : ''}>ทุก Location (Corporate Final)</option>` : ''}` +
+    S.config.locations.map(l => `<option ${sel === l ? 'selected' : ''}>${esc(l)}</option>`).join('');
+}
+
+/* ---------- ผลคะแนน: จัดอันดับรวมทุกทีมที่นำเสนอวันเดียวกัน (อันดับและ Note คำนวณจากหลังบ้าน) ---------- */
+function resultDays(){ return [...new Set(S.results.filter(r => r.round === 'LOCATION').map(r => r.group))].sort(); }
+function initResultDay(){
+  const f = S.filters, days = resultDays();
+  if (f.rday && days.includes(f.rday)) return;
+  const today = todayStr();
+  f.rday = days.includes(today) ? today : (days.filter(d => d !== 'NODATE' && d <= today).pop() || days[0] || '');
+}
+const groupLabel = g => g === 'NODATE' ? 'ยังไม่กำหนดวัน' : fmtDate(g);
+
+function viewResults(){
+  const f = S.filters;
+  return S.results.filter(r => r.round === f.round && (f.round === 'FINAL' || r.group === f.rday))
+    .sort((a, b) => (a.rank == null ? 9999 : a.rank) - (b.rank == null ? 9999 : b.rank) ||
+      (a.suggested_rank || 0) - (b.suggested_rank || 0) || a.team_name.localeCompare(b.team_name, 'th'));
+}
+
+function renderResults(){
+  const f = S.filters, el = document.getElementById('adminMain');
+  initResultDay();
+  const rows = viewResults(), days = resultDays();
+  const scored = rows.filter(r => r.judges_scored > 0).length, complete = rows.filter(r => r.complete).length, ties = rows.filter(r => r.tie).length;
+  const group = f.round === 'FINAL' ? 'ALL' : f.rday, canLock = !!group;
+  const locked = canLock && isLocked(f.round, group);
+  // กรรมการของวันนี้ = คนที่ผู้จัดตั้งไว้ + คนที่ลงชื่อเองแล้วให้คะแนนทีมของวันนี้
+  const nJudges = new Set(rows.flatMap(r => r.expected_ids || [])).size;
+  const hasDed = rows.some(r => r.deduction);
+  el.innerHTML = `
+    <div class="toolbar">
+      <div class="seg">${S.config.rounds.map(r => `<button data-round="${r.key}" class="${f.round === r.key ? 'on' : ''}">${esc(r.label)}</button>`).join('')}</div>
+      ${f.round === 'LOCATION' ? `<label class="field grow">วันนำเสนอ<select id="rDay">${days.map(d => `<option value="${esc(d)}" ${f.rday === d ? 'selected' : ''}>${esc(groupLabel(d))}${d === todayStr() ? ' (วันนี้)' : ''} · ${S.results.filter(r => r.round === 'LOCATION' && r.group === d).length} ทีม</option>`).join('')}</select></label>` : '<span class="grow"></span>'}
+      <button class="btn" id="btnRefresh">รีเฟรช</button>
+      <button class="btn ${locked ? '' : 'danger'}" id="btnLock" ${canLock ? '' : 'disabled'}>${locked ? 'ปลดล็อกผล' : 'ล็อกผล'}${canLock ? ' ' + esc(f.round === 'FINAL' ? 'Corporate Final' : groupLabel(group)) : ''}</button>
+    </div>
+    <h2 class="res-title">${f.round === 'FINAL' ? 'ผล Corporate Final' : 'ผลคะแนนวัน' + esc(fmtDateLong(f.rday) || groupLabel(f.rday))}</h2>
+    <div class="stats">
+      <div class="stat"><b>${rows.length}</b><span>ทีมที่นำเสนอ</span></div>
+      <div class="stat"><b>${nJudges}</b><span>กรรมการ${nJudges !== S.config.judges_per_panel ? ` (ตั้งไว้ ${S.config.judges_per_panel})` : ''}</span></div>
+      <div class="stat"><b>${complete}/${rows.length}</b><span>ทีมที่กรรมการให้ครบแล้ว</span></div>
+      <div class="stat ${ties ? 'warn' : ''}"><b>${ties}</b><span>ทีมคะแนนเท่ากัน (ดู Note)</span></div>
+      <div class="stat"><b>${locked ? 'ล็อก' : 'เปิด'}</b><span>สถานะการแก้ไข</span></div>
+    </div>
+    ${rows.length ? `<div class="tbl-wrap"><table>
+      <thead><tr><th>อันดับ</th><th>ทีม</th><th class="num">กรรมการ</th>
+        ${crit().map(c => `<th class="num" title="${esc(c.name)}">${esc(c.name.split(' ')[0])}<br>/${c.weight}</th>`).join('')}
+        ${hasDed ? '<th class="num">เฉลี่ย</th><th class="num">หัก G1</th>' : ''}<th class="num">คะแนนเฉลี่ย<br>/100</th><th>Note</th><th></th></tr></thead>
+      <tbody>${rows.map(r => resultRow(r, hasDed)).join('')}</tbody></table></div>` : `<div class="empty"><b>ยังไม่มีทีมในวันนี้</b>เพิ่มทีมที่แท็บ "ทีม"</div>`}
+    ${rows.some(r => r.judges_scored) ? compareHTML(rows) : ''}
+    <p class="note" style="margin-top:12px">คะแนนเฉลี่ย = ค่าเฉลี่ยคะแนนรวม (/100) จากกรรมการทุกคนที่ให้คะแนนทีมนั้น · อันดับจัดรวมทุกทีมที่นำเสนอวันเดียวกัน ·
+      ถ้าคะแนนเฉลี่ยเท่ากันจะได้อันดับเท่ากัน และมี Note ข้อเสนอแนะตามกติกา (ROI แล้วตามด้วย SFB Culture) ให้กรรมการตัดสิน</p>`;
+  el.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-round]'); if (b){ f.round = b.dataset.round; renderResults(); } };
+  const rd = document.getElementById('rDay'); if (rd) rd.onchange = e => { f.rday = e.target.value; renderResults(); };
+  document.getElementById('btnRefresh').onclick = () => refreshAdmin(false);
+  document.getElementById('btnLock').onclick = () => toggleLock(!locked, group);
+  el.querySelector('tbody') && (el.querySelector('tbody').onclick = e => {
+    const x = e.target.closest('[data-exp]'); if (x){ const k = x.dataset.exp; S.expanded.has(k) ? S.expanded.delete(k) : S.expanded.add(k); renderResults(); return; }
+    const v = e.target.closest('[data-void]'); if (v) return voidScore(v.dataset.void, v.dataset.mode);
+    const h = e.target.closest('[data-hist]'); if (h) return showHistory(h.dataset.hist, h.dataset.judge);
+  });
+}
+
+function resultRow(r, hasDed){
+  const k = r.round + '|' + r.team_id, open = S.expanded.has(k);
+  const rk = r.rank ? `<span class="rank r${r.rank}">${r.rank}</span>${r.tie ? '<span class="tie">เสมอ</span>' : ''}` : '<span class="rank">–</span>';
+  let html = `<tr class="${r.tie ? 'tie-row' : ''}">
+    <td>${rk}</td><td style="min-width:170px"><b>${esc(r.team_name)}</b><div class="note">📍 ${esc(r.location)} · ${esc(r.team_id)}</div></td>
+    <td class="num"><span class="st ${r.complete ? 'saved' : r.judges_scored ? 'draft' : 'todo'}">${r.judges_scored}/${r.judges_expected}</span>${r.recused ? `<div class="note">งด ${r.recused}</div>` : ''}</td>
+    ${crit().map(c => `<td class="num">${num(r.criteria[c.key], 2)}</td>`).join('')}
+    ${hasDed ? `<td class="num">${num(r.avg_total, 2)}</td><td class="num">${r.deduction ? '−' + r.deduction : ''}</td>` : ''}
+    <td class="num"><span class="final">${num(r.final_score, 2)}</span></td>
+    <td class="note-cell">${r.note ? `<div class="tie-note">${esc(r.note)}</div>` : ''}</td>
+    <td><button class="btn ghost" data-exp="${esc(k)}">${open ? 'ซ่อน' : 'คะแนนรายกรรมการ'}</button></td></tr>`;
+  if (open){
+    const cols = 6 + crit().length + (hasDed ? 2 : 0);
+    const rows = S.current.filter(c => c.round === r.round && c.team_id === r.team_id);
+    const ids = new Set(r.expected_ids || []);
+    const missing = S.judges.filter(j => ids.has(j.judge_id) && !rows.some(c => c.judge_id === j.judge_id));
+    html += `<tr class="expand"><td colspan="${cols}"><div class="judge-cards">${rows.map(c => `
+      <div class="jc ${c.status === 'VOID' ? 'void' : ''}">
+        <div class="jc-head"><b>${esc(c.judge_name)}</b><span class="st ${({SAVED:'saved',RECUSED:'recused',VOID:'void'})[c.status]}">${({SAVED:num(c.weighted_total) + ' / 100',RECUSED:'งดออกเสียง',VOID:'ยกเลิก'})[c.status]}</span></div>
+        ${c.weighted_total != null ? `<div class="jc-grid">${crit().map(cr => `<span>${esc(cr.name)}</span><span>${cr.key === 'culture' && !c.culture_evidence ? 'ไม่มี Slide' : (c.scores[cr.key] ?? '–') + '/' + S.config.scale_max}</span>`).join('')}</div>` : ''}
+        ${c.comment ? `<div class="jc-cm">${esc(c.comment)}</div>` : ''}
+        ${Object.keys(c.criterion_comments || {}).map(kk => `<div class="jc-cm"><b>${esc((crit().find(x => x.key === kk) || {}).name || kk)}:</b> ${esc(c.criterion_comments[kk])}</div>`).join('')}
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn" data-hist="${esc(c.team_id)}" data-judge="${esc(c.judge_id)}">ประวัติ</button>
+          ${c.status === 'VOID' ? `<button class="btn" data-void="${esc(c.key)}" data-mode="RESTORE">คืนสถานะ</button>` : `<button class="btn danger" data-void="${esc(c.key)}" data-mode="VOID">ยกเลิกคะแนนนี้</button>`}
+        </div><div class="note" style="margin-top:4px">อัปเดต ${esc(c.updated_at)}</div></div>`).join('') || '<p class="note">ยังไม่มีกรรมการให้คะแนน</p>'}</div>
+      ${missing.length ? `<div class="missing-j">ยังไม่ได้ให้คะแนน: ${missing.map(j => esc(j.judge_name)).join(', ')}</div>` : ''}</td></tr>`;
+  }
+  return html;
+}
+
+function compareHTML(rows){
+  const list = rows.filter(r => r.judges_scored);
+  return `<section class="compare"><h3>เทียบคะแนนรายเกณฑ์</h3>
+    <div class="legend">${crit().map(c => `<span><i style="background:${COLORS[c.key]}"></i>${esc(c.name)}</span>`).join('')}</div>
+    ${list.map(r => `<div class="cmp-row"><span class="nm" title="${esc(r.team_name)}">${r.rank ? r.rank + '. ' : ''}${esc(r.team_name)}</span>
+      <div class="cmp-bar">${crit().map(c => `<i title="${esc(c.name)}: ${num(r.criteria[c.key], 2)}" style="width:${r.criteria[c.key] || 0}%;background:${COLORS[c.key]}"></i>`).join('')}</div>
+      <span class="v">${num(r.final_score)}</span></div>`).join('')}</section>`;
+}
+
+async function toggleLock(lock, group){
+  const f = S.filters, label = f.round === 'FINAL' ? 'Corporate Final' : groupLabel(group);
+  dialog(lock ? `ล็อกผล ${label}?` : `ปลดล็อกผล ${label}?`,
+    `<p>${lock ? 'หลังล็อก กรรมการจะแก้ไขคะแนนของวันนี้ไม่ได้ ใช้เมื่อพร้อมประกาศผล' : 'กรรมการจะกลับมาแก้ไขคะแนนได้อีกครั้ง'}</p>`,
+    [{ label:'ยกเลิก' }, { label: lock ? 'ล็อกผล' : 'ปลดล็อก', cls:'primary', onClick: async () => {
+      try{ const r = await api('setLock', { round:f.round, group, locked:lock }); S.locks = r.locks; renderResults(); toast(lock ? 'ล็อกผลแล้ว' : 'ปลดล็อกแล้ว', 'ok'); }
+      catch(e){ toast(e.message, 'bad'); }
+    } }]);
+}
+
+function voidScore(key, mode){
+  const isVoid = mode === 'VOID';
+  dialog(isVoid ? 'ยกเลิกคะแนนนี้?' : 'คืนสถานะคะแนน?',
+    `<p>${isVoid ? 'คะแนนจะไม่ถูกนำไปคิดค่าเฉลี่ย แต่ข้อมูลเดิมยังอยู่ครบและคืนสถานะได้' : 'คะแนนจะกลับมาคิดในค่าเฉลี่ยตามเดิม'}</p>
+     <label class="field">เหตุผล (บันทึกไว้ใน Log)<input class="inp" id="voidReason" ${isVoid ? 'required' : ''}></label>`,
+    [{ label:'ยกเลิก' }, { label: isVoid ? 'ยกเลิกคะแนน' : 'คืนสถานะ', cls:'primary', onClick: async d => {
+      const reason = d.querySelector('#voidReason').value.trim();
+      if (isVoid && !reason){ toast('กรุณาใส่เหตุผล', 'bad'); return true; }
+      try{ await api('setScoreStatus', { key, mode, reason }); await refreshAdmin(true); toast('อัปเดตแล้ว', 'ok'); }
+      catch(e){ toast(e.message, 'bad'); return true; }
+    } }]);
+}
+
+/* ---------- Teams ---------- */
+function renderTeams(){
+  const f = S.filters, el = document.getElementById('adminMain');
+  const list = S.teams.filter(t => (f.inactive || t.active) && (!f.location || t.location === f.location || venue(t) === f.location) &&
+    (!f.track || t.track === f.track) && (!f.tday || (f.tday === 'NONE' ? !t.present_date : t.present_date === f.tday)))
+    .sort((a, b) => (a.present_date || '9999').localeCompare(b.present_date || '9999') || venue(a).localeCompare(venue(b), 'th') || teamOrder(a, b));
+  const days = [...new Set(S.teams.filter(t => t.present_date).map(t => t.present_date))].sort();
+  el.innerHTML = `
+    <div class="toolbar">
+      <label class="field">วันนำเสนอ<select id="tDay"><option value="">ทุกวัน</option>${days.map(d => `<option value="${d}" ${f.tday === d ? 'selected' : ''}>${esc(fmtDate(d))} (${S.teams.filter(t => t.active && t.present_date === d).length} ทีม)</option>`).join('')}
+        <option value="NONE" ${f.tday === 'NONE' ? 'selected' : ''}>ยังไม่กำหนดวัน</option></select></label>
+      <label class="field">Location<select id="tLoc">${locOptions(f.location)}</select></label>
+      <label class="field">Track<select id="tTrack"><option value="">ทุก Track</option>${S.config.tracks.map(t => `<option ${f.track === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="check grow"><input type="checkbox" id="tInactive" ${f.inactive ? 'checked' : ''}> แสดงทีมที่ปิดใช้งาน</label>
+      <button class="btn" id="btnTpl">ดาวน์โหลด Template</button>
+      <button class="btn" id="btnUpload">อัปโหลด Excel / CSV</button>
+      <input type="file" id="fileUp" accept=".xlsx,.xls,.csv" class="hidden">
+      <button class="btn primary" id="btnAddTeam">+ เพิ่มทีม</button>
+    </div>
+    <div class="stats"><div class="stat"><b>${S.teams.filter(t => t.active).length}</b><span>ทีมที่ใช้งาน</span></div>
+      <div class="stat"><b>${S.teams.filter(t => t.active && t.finalist).length}</b><span>เข้ารอบ Corporate Final</span></div>
+      <div class="stat"><b>${S.teams.filter(t => t.active && t.g1_followup).length}</b><span>ทีม G1 follow-up (หักคะแนน)</span></div></div>
+    ${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>วันนำเสนอ</th><th>ลำดับ</th><th>Team ID</th><th>ชื่อทีม / สมาชิก</th><th>Location</th><th>นำเสนอที่</th><th>Track</th><th>G1 follow-up</th><th>Corporate Final</th><th>สถานะ</th><th></th></tr></thead>
+    <tbody>${list.map(t => `<tr><td style="white-space:nowrap">${t.present_date ? esc(fmtDate(t.present_date)) : '<span class="note">–</span>'}</td><td class="num">${esc(t.slot)}</td>
+      <td style="white-space:nowrap">${esc(t.team_id)}</td><td style="min-width:240px"><b>${esc(t.team_name)}</b>${t.members ? `<div class="note clamp2" title="${esc(t.members)}">${esc(t.members)}</div>` : ''}</td><td>${esc(t.location)}</td>
+      <td>${t.present_at ? `<span class="st draft">${esc(t.present_at)}</span>` : '<span class="note">ที่ Location</span>'}</td>
+      <td>${t.track ? `<span class="chip ${esc(t.track)}">${esc(t.track)}</span>` : '<span class="note">–</span>'}</td><td>${t.g1_followup ? '<span class="st draft">หัก 1</span>' : ''}</td>
+      <td>${t.finalist ? '<span class="st saved">เข้ารอบ</span>' : ''}</td><td>${t.active ? 'ใช้งาน' : '<span class="st todo">ปิด</span>'}</td>
+      <td><button class="btn ghost" data-edit="${esc(t.team_id)}">แก้ไข</button></td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="empty"><b>ยังไม่มีทีม</b>ดาวน์โหลด Template แล้วอัปโหลดรายชื่อทีม หรือกด "+ เพิ่มทีม"</div>`}`;
+  document.getElementById('tLoc').onchange = e => { f.location = e.target.value; renderTeams(); };
+  document.getElementById('tDay').onchange = e => { f.tday = e.target.value; renderTeams(); };
+  document.getElementById('tTrack').onchange = e => { f.track = e.target.value; renderTeams(); };
+  document.getElementById('tInactive').onchange = e => { f.inactive = e.target.checked; renderTeams(); };
+  document.getElementById('btnTpl').onclick = downloadTemplate;
+  document.getElementById('btnUpload').onclick = () => document.getElementById('fileUp').click();
+  document.getElementById('fileUp').onchange = e => { if (e.target.files[0]) handleUpload(e.target.files[0]); e.target.value = ''; };
+  document.getElementById('btnAddTeam').onclick = () => editTeam(null);
+  const tb = el.querySelector('tbody'); if (tb) tb.onclick = e => { const b = e.target.closest('[data-edit]'); if (b) editTeam(team(b.dataset.edit)); };
+}
+
+function editTeam(t){
+  const isNew = !t, f = S.filters;
+  t = t || { team_id:'', team_name:'', location:f.location || '', track:'', g1_followup:false, finalist:false, active:true,
+    present_date:(f.tday && f.tday !== 'NONE') ? f.tday : todayStr(), present_at:'', slot:'', members:'' };
+  const d0 = dialog(isNew ? 'เพิ่มทีม' : 'แก้ไขทีม ' + t.team_id, `<div class="form-grid">
+    <label class="field full">ชื่อทีม *<input class="inp" id="eName" value="${esc(t.team_name)}" placeholder="เช่น Smart Flow"></label>
+    <label class="field">Location ของทีม *<select class="inp" id="eLoc">${locOptions(t.location, 'เลือก Location')}</select></label>
+    <label class="field">นำเสนอที่<select class="inp" id="eAt"><option value="">ที่ Location ของทีม</option>${S.config.locations.map(l => `<option ${t.present_at === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <label class="field">วันนำเสนอ<input class="inp" type="date" id="eDate" value="${esc(t.present_date)}"></label>
+    <label class="field">ลำดับขึ้นนำเสนอ<input class="inp" type="number" min="1" id="eSlot" value="${esc(t.slot)}" placeholder="ไม่บังคับ"></label>
+    <label class="field full">สมาชิกในทีม<textarea class="inp" id="eMem" placeholder="พิมพ์ชื่อ คั่นด้วย , หรือขึ้นบรรทัดใหม่">${esc(t.members)}</textarea></label>
+    <label class="field">Track<select class="inp" id="eTrack"><option value="">ยังไม่ระบุ</option>${S.config.tracks.map(x => `<option ${t.track === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    <label class="field">Team ID<input class="inp" id="eId" value="${esc(t.team_id)}" ${isNew ? '' : 'disabled'} placeholder="เว้นว่าง = ระบบออกรหัสให้"></label>
+    <label class="check full"><input type="checkbox" id="eG1" ${t.g1_followup ? 'checked' : ''}> ทีม G1 follow-up (หัก ${S.config.g1_deduction.LOCATION} คะแนน)</label>
+    <label class="check full"><input type="checkbox" id="eFin" ${t.finalist ? 'checked' : ''}> เข้ารอบ Corporate Final</label>
+    <label class="check full"><input type="checkbox" id="eAct" ${t.active ? 'checked' : ''}> ใช้งาน (ปิดเพื่อซ่อนทีม โดยข้อมูลคะแนนยังอยู่ครบ)</label>
+    ${isNew ? '<p class="note full">ทีมจะขึ้นบนหน้ากรรมการของสถานที่นำเสนอในวันที่เลือกภายใน 30 วินาที (หรือเมื่อกรรมการกด ↻ รีเฟรช)</p>'
+      : '<p class="note full">Team ID ใช้เชื่อมกับคะแนน จึงแก้ไม่ได้ เปลี่ยนชื่อทีมได้โดยคะแนนเดิมไม่หาย</p>'}</div>`,
+    [{ label:'ยกเลิก' }, { label:'บันทึก', cls:'primary', onClick: async d => {
+      const v = id => d.querySelector(id);
+      const row = { team_id:v('#eId').value.trim(), team_name:v('#eName').value.trim(), location:v('#eLoc').value, track:v('#eTrack').value,
+        present_date:v('#eDate').value, present_at:v('#eAt').value, slot:v('#eSlot').value, members:v('#eMem').value,
+        g1_followup:v('#eG1').checked, finalist:v('#eFin').checked, active:v('#eAct').checked };
+      if (!row.team_name || !row.location){ toast('กรอกชื่อทีมและเลือก Location ให้ครบ', 'bad'); return true; }
+      if (isNew && row.team_id && team(row.team_id)){ toast('Team ID นี้มีอยู่แล้ว', 'bad'); return true; }
+      if (isNew && !row.team_id){
+        const dup = S.teams.find(x => x.team_name.trim().toLowerCase() === row.team_name.toLowerCase());
+        if (dup){ toast(`มีทีมชื่อนี้แล้ว (${dup.team_id}) กด "แก้ไข" ที่ทีมนั้นแทน`, 'bad', 6000); return true; }
+      }
+      try{ const r = await api('upsertTeams', { teams:[row] }); if (r.errors.length){ toast(r.errors[0].error, 'bad', 6000); return true; }
+        S.teams = r.teams; await refreshAdmin(true);
+        toast(isNew ? `เพิ่มทีม ${row.team_name} แล้ว (${(r.new_ids || [])[0] || row.team_id})` : 'บันทึกทีมแล้ว', 'ok', 5000); }
+      catch(e){ toast(e.message, 'bad'); return true; }
+    } }]);
+  setTimeout(() => d0.querySelector('#eName').focus(), 50);
+}
+
+const TEAM_COLS = ['team_id','team_name','location','track','present_date','present_at','slot','members','g1_followup','finalist','active'];
+const HEADER_ALIAS = { 'รหัสทีม':'team_id', 'teamid':'team_id', 'team id':'team_id', 'ชื่อทีม':'team_name', 'team name':'team_name', 'teamname':'team_name', 'group name':'team_name',
+  'สถานที่':'location', 'ไซต์':'location', 'site':'location', 'g1':'g1_followup', 'g1 follow-up':'g1_followup', 'final':'finalist', 'corporate final':'finalist', 'active':'active', 'ใช้งาน':'active',
+  'วันนำเสนอ':'present_date', 'date of presentation':'present_date', 'date':'present_date', 'นำเสนอที่':'present_at', 'สถานที่นำเสนอ':'present_at',
+  'ลำดับ':'slot', 'ลำดับนำเสนอ':'slot', 'order':'slot', 'สมาชิก':'members', 'รายชื่อสมาชิก':'members', 'member':'members' };
+
+function downloadTemplate(){
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([TEAM_COLS,
+    ['SFB-0001','[Team Name]','บางเลน','Stronger','2026-12-01','','1','ชื่อ 1, ชื่อ 2, ชื่อ 3','FALSE','FALSE','TRUE'],
+    ['','[ทีมใหม่ ไม่มีรหัส]','แม่สอด','','2026-11-30','TDC-ระยอง','','ชื่อ 1, ชื่อ 2','FALSE','FALSE','TRUE']]);
+  ws['!cols'] = [{wch:12},{wch:36},{wch:14},{wch:10},{wch:13},{wch:13},{wch:6},{wch:50},{wch:12},{wch:10},{wch:8}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Teams');
+  const guide = [['คอลัมน์','ค่าที่ใช้ได้'], ['team_id','รหัสทีม ห้ามซ้ำ เช่น SFB-0001 (เว้นว่าง = ระบบออกรหัสให้ ถ้าชื่อทีมตรงกับทีมเดิมจะอัปเดตทีมนั้น)'], ['team_name','ชื่อทีม แก้ได้ตลอด'],
+    ['location', 'Location ของทีม (ใช้จัดอันดับ): ' + S.config.locations.join(' / ')], ['track', S.config.tracks.join(' / ') + ' หรือเว้นว่าง'],
+    ['present_date','วันนำเสนอ รูปแบบ 2026-11-30 หรือ 30/11/2026'], ['present_at','นำเสนอที่ Location ไหน ถ้าไม่ใช่ Location ของทีม (เว้นว่าง = ที่ Location ของทีม)'],
+    ['slot','ลำดับขึ้นนำเสนอ (ไม่บังคับ)'], ['members','รายชื่อสมาชิก คั่นด้วย ,'],
+    ['g1_followup','TRUE = ทีมที่ต้องติดตามหลัง Gate 1 (หักคะแนน) / FALSE'],
+    ['finalist','TRUE = เข้ารอบ Corporate Final / FALSE'], ['active','FALSE = ซ่อนทีม (ข้อมูลคะแนนยังอยู่)'],
+    ['หมายเหตุ','อัปโหลดซ้ำได้ ระบบอัปเดตตาม team_id และไม่ลบทีมเดิม ช่องที่เว้นว่างจะใช้ค่าเดิม']];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guide), 'คำอธิบาย');
+  XLSX.writeFile(wb, 'SFB_Teams_Template.xlsx');
+}
+
+async function handleUpload(file){
+  let rows;
+  try{
+    const wb = XLSX.read(await file.arrayBuffer(), { type:'array', cellDates:true });
+    const ws = wb.Sheets[wb.SheetNames.includes('Teams') ? 'Teams' : wb.SheetNames[0]];
+    // วันที่ในเซลล์ Excel → YYYY-MM-DD (บวก 12 ชม. กันวันเลื่อนจาก timezone)
+    const cellVal = v => {
+      if (v instanceof Date){ const d = new Date(v.getTime() + 12 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+      return typeof v === 'string' ? v.trim() : v;
+    };
+    rows = XLSX.utils.sheet_to_json(ws, { defval:'', raw:true }).map(r => {
+      const o = {};
+      Object.keys(r).forEach(k => { const key = k.trim().toLowerCase(); const norm = HEADER_ALIAS[key] || key.replace(/\s+/g, '_'); o[norm] = cellVal(r[k]); });
+      if (o.team_id != null) o.team_id = String(o.team_id).trim();
+      return o;
+    }).filter(r => r.team_id || r.team_name);
+  }catch(e){ return toast('อ่านไฟล์ไม่ได้: ' + e.message, 'bad', 6000); }
+  if (!rows.length) return toast('ไม่พบข้อมูลทีม ตรวจว่ามีคอลัมน์ team_id หรือ team_name', 'bad', 6000);
+  const byName = n => S.teams.find(t => t.team_name.trim().toLowerCase() === String(n || '').trim().toLowerCase());
+  const newOnes = rows.filter(r => r.team_id ? !team(r.team_id) : !byName(r.team_name)).length;
+  dialog('ตรวจข้อมูลก่อนอัปโหลด', `<p>พบ <b>${rows.length}</b> ทีม: เพิ่มใหม่ ${newOnes} ทีม, อัปเดต ${rows.length - newOnes} ทีม</p>
+    <div class="tbl-wrap"><table><thead><tr>${TEAM_COLS.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.slice(0, 8).map(r => `<tr>${TEAM_COLS.map(c => `<td>${esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${rows.length > 8 ? `<p class="note">แสดง 8 แถวแรกจาก ${rows.length}</p>` : ''}
+    <p class="note">ช่องที่เว้นว่างจะใช้ค่าเดิม ระบบไม่ลบทีมที่ไม่อยู่ในไฟล์ แถวที่ไม่มี team_id ระบบจะออกรหัสให้ (ถ้าชื่อตรงกับทีมเดิม จะอัปเดตทีมนั้น)</p>`,
+    [{ label:'ยกเลิก' }, { label:'อัปโหลด', cls:'primary', onClick: async () => {
+      try{
+        const r = await api('upsertTeams', { teams:rows });
+        await refreshAdmin(true);
+        dialog('ผลการอัปโหลด', `<p>เพิ่ม ${r.added} ทีม, อัปเดต ${r.updated} ทีม, ไม่เปลี่ยน ${r.unchanged} ทีม</p>
+          ${r.errors.length ? `<p class="err">มี ${r.errors.length} แถวที่ไม่ผ่าน:</p><ul>${r.errors.map(x => `<li>แถว ${x.row} ${esc(x.team_id || '')}: ${esc(x.error)}</li>`).join('')}</ul>` : ''}`,
+          [{ label:'ตกลง', cls:'primary' }]);
+      }catch(e){ toast(e.message, 'bad', 6000); return true; }
+    } }], { wide:true });
+}
+
+/* ---------- Judges ---------- */
+function renderJudges(){
+  const el = document.getElementById('adminMain');
+  // Location Round: กรรมการลงชื่อเอง (ให้คะแนนได้ทุกวัน) + กรรมการที่ผู้จัดผูกไว้กับวันใดวันหนึ่ง (ถ้ามี)
+  const keys = new Set(['L:ALL']);
+  S.judges.filter(j => j.round === 'LOCATION').forEach(j => keys.add(panelKey(j)));
+  const groups = [...keys].sort((a, b) => (a === 'L:ALL' ? -1 : b === 'L:ALL' ? 1 : a.localeCompare(b)))
+    .map(k => ({ round:'LOCATION', key:k, judges:S.judges.filter(j => j.round === 'LOCATION' && panelKey(j) === k),
+      teams:k[0] === 'D' ? S.teams.filter(t => t.active && t.present_date === k.slice(2)).length : null }));
+  groups.push({ round:'FINAL', key:'L:ALL', judges:S.judges.filter(j => j.round === 'FINAL'), teams:null });
+  el.innerHTML = `<div class="toolbar"><span class="grow note">กรรมการพิมพ์ชื่อตัวเองตอนเข้าแอป ชื่อจะขึ้นที่นี่อัตโนมัติ (แก้ชื่อที่สะกดผิด หรือปิดชื่อที่ไม่ใช้ได้) ไม่ต้องเพิ่มเองล่วงหน้า</span>
+      <button class="btn primary" id="btnAddJ">+ เพิ่มกรรมการ</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Round</th><th>วันนำเสนอ</th><th>กรรมการ</th><th>สถานะ</th><th></th></tr></thead><tbody>
+    ${groups.map(g => {
+      const act = g.judges.filter(j => j.active).length, need = S.config.judges_per_panel;
+      const head = `<tr><td><b>${esc(roundLabel(g.round))}</b></td><td><b>${esc(g.round === 'FINAL' ? 'ทุก Location' : panelLabel(g.key))}</b>${g.teams != null ? `<div class="note">${g.teams} ทีม</div>` : ''}</td>
+        <td colspan="2">${g.key === 'L:ALL' ? `<span class="st saved">${act} คน</span>` : `<span class="st ${act === need ? 'saved' : act ? 'draft' : 'todo'}">${act}/${need} คน</span>`}</td>
+        <td><button class="btn ghost" data-addj="${g.round}|${esc(g.key)}">+ เพิ่ม</button></td></tr>`;
+      return head + g.judges.map(j => { const n = S.current.filter(c => c.judge_id === j.judge_id && c.status === 'SAVED').length;
+        return `<tr><td></td><td></td><td>${esc(j.judge_name)} <span class="note">${esc(j.judge_id)} · ให้คะแนนแล้ว ${n} ทีม</span></td>
+        <td>${j.active ? 'ใช้งาน' : '<span class="st todo">ปิด</span>'}</td>
+        <td><button class="btn ghost" data-editj="${esc(j.judge_id)}">แก้ไข</button></td></tr>`; }).join('');
+    }).join('')}</tbody></table></div>`;
+  document.getElementById('btnAddJ').onclick = () => editJudge(null);
+  el.querySelector('tbody').onclick = e => {
+    const a = e.target.closest('[data-addj]');
+    if (a){ const [round, key] = a.dataset.addj.split('|'), v = key.slice(2);
+      return editJudge(null, key[0] === 'D' ? { round, present_date:v, location:'' } : { round, location:v, present_date:'' }); }
+    const b = e.target.closest('[data-editj]'); if (b) editJudge(S.judges.find(j => j.judge_id === b.dataset.editj));
+  };
+}
+
+function editJudge(j, preset={}){
+  const isNew = !j; j = j || Object.assign({ judge_name:'', round:'LOCATION', location:'', present_date:'', active:true }, preset);
+  const days = [...new Set(S.teams.filter(t => t.active && t.present_date).map(t => t.present_date))].sort();
+  const d = dialog(isNew ? 'เพิ่มกรรมการ' : 'แก้ไขกรรมการ', `<div class="form-grid">
+    <label class="field full">ชื่อกรรมการ<input class="inp" id="jName" value="${esc(j.judge_name)}"></label>
+    <label class="field">Round<select class="inp" id="jRound">${S.config.rounds.map(r => `<option value="${r.key}" ${j.round === r.key ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>
+    <label class="field" id="jDateWrap">วันนำเสนอ<input class="inp" type="date" id="jDate" value="${esc(j.present_date || (!j.location ? days[0] || '' : ''))}" list="jDays">
+      <datalist id="jDays">${days.map(x => `<option value="${x}">${esc(fmtDate(x))}</option>`).join('')}</datalist></label>
+    <p class="note full" id="jDateNote">กรรมการจะเห็นทุกทีมที่นำเสนอในวันนี้ ทุก Location${days.length ? ' · วันที่มีทีม: ' + days.map(x => esc(fmtDate(x))).join(', ') : ''}</p>
+    <label class="check full"><input type="checkbox" id="jAct" ${j.active ? 'checked' : ''}> ใช้งาน (ปิดแล้วชื่อนี้จะไม่แสดงในหน้าเลือกชื่อ แต่คะแนนที่ให้ไว้ยังอยู่)</label></div>`,
+    [{ label:'ยกเลิก' }, { label:'บันทึก', cls:'primary', onClick: async dd => {
+      const v = id => dd.querySelector(id);
+      const round = v('#jRound').value, date = v('#jDate').value;
+      const payload = { judge_name:v('#jName').value.trim(), round, active:v('#jAct').checked };
+      if (round === 'FINAL'){ payload.location = j.round === 'FINAL' && j.location ? j.location : 'ALL'; payload.present_date = ''; }
+      else if (date){ payload.present_date = date; payload.location = ''; }
+      else if (j.location && j.round === 'LOCATION'){ payload.location = j.location; payload.present_date = ''; }
+      if (!isNew) payload.judge_id = j.judge_id;
+      if (!payload.judge_name){ toast('กรอกชื่อกรรมการ', 'bad'); return true; }
+      if (round !== 'FINAL' && !payload.present_date && !payload.location){ toast('เลือกวันนำเสนอ', 'bad'); return true; }
+      try{ const r = await api('upsertJudge', { judge:payload }); await refreshAdmin(true);
+        toast(`บันทึกกรรมการ ${r.judge.judge_name} แล้ว`, 'ok');
+      }catch(e){ toast(e.message, 'bad', 5000); return true; }
+    } }]);
+  const rs = d.querySelector('#jRound');
+  const sync = () => { const fin = rs.value === 'FINAL'; d.querySelector('#jDateWrap').classList.toggle('hidden', fin); d.querySelector('#jDateNote').classList.toggle('hidden', fin); };
+  rs.onchange = sync; sync();
+}
+
+/* ---------- Export ---------- */
+async function exportExcel(){
+  toast('กำลังเตรียมไฟล์ Excel…');
+  let d;
+  try{ d = await api('exportData'); }catch(e){ return toast(e.message, 'bad'); }
+  const C = d.config.criteria, rl = k => (d.config.rounds.find(r => r.key === k) || {label:k}).label;
+  const cols = C.map(c => c.name);
+  const wb = XLSX.utils.book_new();
+  const add = (name, rows, width) => { const ws = XLSX.utils.json_to_sheet(rows); if (width) ws['!cols'] = width; XLSX.utils.book_append_sheet(wb, ws, name); };
+  // Summary: อันดับรวมต่อวันนำเสนอ + คะแนนเฉลี่ยรายเกณฑ์ + Note เมื่อคะแนนเท่ากัน
+  const res = d.results.slice().sort((a, b) => b.round.localeCompare(a.round) || String(a.group).localeCompare(String(b.group)) ||
+    (a.rank || 999) - (b.rank || 999) || (a.suggested_rank || 0) - (b.suggested_rank || 0));
+  add('Summary', res.map(r => Object.assign({ 'Round':rl(r.round), 'วันนำเสนอ':r.group === 'NODATE' ? '' : r.round === 'FINAL' ? '' : r.group, 'อันดับ':r.rank ?? '',
+      'ชื่อทีม':r.team_name, 'Team ID':r.team_id, 'Location':r.location, 'Track':r.track,
+      'กรรมการที่ให้คะแนน':r.judges_scored, 'กรรมการทั้งหมด':r.judges_expected, 'งดออกเสียง':r.recused },
+    Object.fromEntries(C.map(c => [`${c.name} (/${c.weight})`, r.criteria[c.key] ?? ''])),
+    { 'คะแนนเฉลี่ย (/100)':r.avg_total ?? '', 'หัก G1':r.deduction, 'คะแนนสุทธิ':r.final_score ?? '', 'ต่ำสุด':r.min_total ?? '', 'สูงสุด':r.max_total ?? '',
+      'ครบทุกกรรมการ':r.complete ? 'ใช่' : 'ไม่', 'Note':r.note || '', 'อันดับที่แนะนำ (ถ้าเสมอ)':r.suggested_rank ?? '' })), [{wch:14},{wch:11},{wch:7},{wch:30},{wch:10},{wch:11},{wch:9}]);
+  const tn = Object.fromEntries(d.teams.map(t => [t.team_id, t.team_name]));
+  add('Scores_By_Judge', d.current.map(c => Object.assign({ 'Round':rl(c.round), 'Location':c.location, 'Team ID':c.team_id, 'ชื่อทีม':tn[c.team_id] || c.team_name,
+      'กรรมการ':c.judge_name, 'สถานะ':c.status },
+    Object.fromEntries(C.map(c2 => [`${c2.name} (1-${d.config.scale_max})`, c2.key === 'culture' && c.culture_evidence === false ? 'ไม่มี Slide' : (c.scores[c2.key] ?? '')])),
+    { 'คะแนนรวม (/100)':c.weighted_total ?? '', 'ความเห็นภาพรวม':c.comment },
+    Object.fromEntries(C.map(c2 => [`ความเห็น ${c2.name}`, (c.criterion_comments || {})[c2.key] || ''])),
+    { 'อัปเดตล่าสุด':c.updated_at, 'เวอร์ชัน':c.version })));
+  add('Scores_Log', d.log.map(h => Object.assign({ 'เวลา':h.logged_at, 'การกระทำ':h.action, 'Round':rl(h.round), 'Location':h.location, 'Team ID':h.team_id, 'ชื่อทีม (ตอนบันทึก)':h.team_name, 'กรรมการ':h.judge_name },
+    Object.fromEntries(C.map(c2 => [c2.name, h.scores[c2.key] ?? ''])),
+    { 'Culture Slide':h.culture_evidence == null ? '' : h.culture_evidence ? 'มี' : 'ไม่มี', 'คะแนนรวม':h.weighted_total ?? '', 'ความเห็น':h.comment, 'Entry ID':h.entry_id })));
+  add('Teams', d.teams.map(t => ({ 'Team ID':t.team_id, 'ชื่อทีม':t.team_name, 'Location':t.location, 'Track':t.track, 'วันนำเสนอ':t.present_date, 'นำเสนอที่':t.present_at || t.location,
+    'ลำดับ':t.slot, 'สมาชิก':t.members, 'G1 follow-up':t.g1_followup ? 'ใช่' : '', 'Corporate Final':t.finalist ? 'ใช่' : '', 'ใช้งาน':t.active ? 'ใช่' : 'ไม่' })));
+  add('Judges', d.judges.map(j => ({ 'Judge ID':j.judge_id, 'ชื่อ':j.judge_name, 'Round':rl(j.round), 'วันนำเสนอ':j.present_date, 'Location':j.location, 'ใช้งาน':j.active ? 'ใช่' : 'ไม่' })));
+  add('Admin_Log', d.adminLog);
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  XLSX.writeFile(wb, `SFB_Judge_Scores_${stamp}.xlsx`);
+  toast('ดาวน์โหลด Excel แล้ว', 'ok');
+}
+
+start();
+</script>
+</body>
+</html>
